@@ -34,7 +34,7 @@ hook() { # hook <event> <word>
 FORMAT="$(hook PostToolUse biome)"
 AUDIT="$(hook PostToolUse audit)"
 STOP="$(hook Stop stop_hook_active)"
-SESSION="$(hook SessionStart tasks/todo.md)"
+SESSION="$(hook SessionStart tasks/lessons.md)"
 PRE="$(hook PreToolUse Blocked)"
 
 # The hook's PATH holds the stubs and links to the few real tools the hooks
@@ -491,15 +491,80 @@ should_allow_an_ordinary_push_and_a_test_run() {
   expect_status 0
 }
 
-should_print_the_task_files_at_session_start() {
+should_print_lessons_and_list_task_notes_at_session_start() {
   new_project
-  mkdir -p "$PROJ/tasks"
-  echo "PLAN-MARKER" >"$PROJ/tasks/todo.md"
+  mkdir -p "$PROJ/tasks/issue-42" "$PROJ/tasks/issue-7"
+  echo "PLAN-MARKER" >"$PROJ/tasks/issue-42/todo.md"
+  echo "SPEC-MARKER" >"$PROJ/tasks/issue-7/spec.md"
   echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
   run_hook "$SESSION" '{}'
   expect_status 0
-  expect_out "PLAN-MARKER"
   expect_out "LESSON-MARKER"
+  expect_out "Task notes: tasks/issue-42/todo.md"
+  # The hook names each notes file. The agent opens the one for its own task.
+  ! grep -qF -- "PLAN-MARKER" "$PROJ/.out" || problem "stdout must list task notes, not print them"
+  ! grep -qF -- "issue-7" "$PROJ/.out" || problem "a task folder without todo.md must not be listed"
+}
+
+should_print_lessons_without_any_task_folder() {
+  new_project
+  mkdir -p "$PROJ/tasks"
+  echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  expect_out "LESSON-MARKER"
+  ! grep -qF -- "Task notes:" "$PROJ/.out" || problem "no task notes exist, so none may be listed"
+}
+
+should_list_task_notes_when_paths_have_spaces() {
+  new_project "my project"
+  mkdir -p "$PROJ/tasks/issue 42"
+  echo "PLAN-MARKER" >"$PROJ/tasks/issue 42/todo.md"
+  echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  expect_out "LESSON-MARKER"
+  grep -qxF -- "Task notes: tasks/issue 42/todo.md" "$PROJ/.out" || problem "a spaced path must stay one line, saw [$(tr '\n' ';' <"$PROJ/.out")]"
+}
+
+should_keep_backslashes_in_a_task_folder_name() {
+  new_project
+  mkdir -p "$PROJ/tasks/a\\nb"
+  : >"$PROJ/tasks/a\\nb/todo.md"
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  grep -qxF -- 'Task notes: tasks/a\nb/todo.md' "$PROJ/.out" || problem "a backslash in a folder name must print as written"
+}
+
+should_accept_a_project_directory_with_a_trailing_slash() {
+  new_project
+  mkdir -p "$PROJ/tasks"
+  echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
+  PROJECT_DIR_VALUE="$PROJ/"
+  RUN_DIR="$SANDBOX"
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  expect_out "LESSON-MARKER"
+}
+
+should_exit_cleanly_when_the_project_directory_does_not_exist() {
+  new_project
+  mkdir -p "$PROJ/tasks"
+  echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
+  PROJECT_DIR_VALUE="$PROJ/missing"
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  ! grep -qF -- "LESSON-MARKER" "$PROJ/.out" || problem "a missing project directory must not fall back to the working directory"
+}
+
+should_do_nothing_at_session_start_without_a_project_directory() {
+  new_project
+  mkdir -p "$PROJ/tasks"
+  echo "LESSON-MARKER" >"$PROJ/tasks/lessons.md"
+  PROJECT_DIR_VALUE=""
+  run_hook "$SESSION" '{}'
+  expect_status 0
+  ! grep -qF -- "LESSON-MARKER" "$PROJ/.out" || problem "an unset project directory must not fall back to the working directory"
 }
 
 should_start_a_session_cleanly_in_an_empty_project() {
