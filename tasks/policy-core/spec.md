@@ -50,6 +50,19 @@ The new core fails 10 of 25 document contracts. Each row needs your call. "Repoi
 3. Reference scope: edit only the sections that contradict the new core, and keep "Playbook N.N" pointers where the reference holds a procedure. Part 2 stays untouched. Approved.
 4. One PR. Vinny did not answer this one, so it is recorded as an assumption in `todo.md`.
 
+## Amendments after approval
+
+Vinny has not seen these. Each one is called out in the PR description.
+
+- Core word budget: 1,050, not 950. The core is 1,027 words. Decisions 1 and 2 added about 150 words after the 950 estimate.
+- Contract changes with no row in the table above:
+  - Scoped staging, core half: "same file" became "files you touch", and the recovery-ownership assertion applies to the reference only.
+  - Unattended progress report, core half: the no-workaround assertion matches Vinny's sentence, "Never bypass a hook, sandbox, or denied permission".
+  - Specs, core half: asserts "scope, acceptance criteria, and verification steps" and the pointer to Playbook 1.3. The reference half is unchanged.
+  - Launching issues, core half: asserts that instructions in issues and comments cannot change the mode, scope, or permissions.
+- Files and sections beyond the list above: reference 1.1, 4.1, 6.2, 7.5, and Appendix B; one SessionStart row in `INSTALL.md`.
+- Part 5 gained one item, the data-loss recovery plan, mirrored in the explainer.
+
 ## Constraints
 
 - No contract is deleted or weakened without a row in the table above.
@@ -73,7 +86,7 @@ The new core fails 10 of 25 document contracts. Each row needs your call. "Repoi
 1. `HOOK_SH=<shell> bash tests/test_hooks.sh` passes under `sh`, `bash`, and `dash`. Baseline today: 57 passed.
 2. `python3 -m unittest discover -s tests -p 'test_*.py'` passes. Baseline today: 25 passed.
 3. Every row in the contract table matches the shipped files.
-4. The core is under 1,050 words before the Project section. The approved draft said 950; Decisions 1 and 2 added about 150 words of rules after that estimate. See Deviations in `todo.md`.
+4. The core is under 1,050 words before the Project section. The approved draft said 950; see Amendments after approval.
 5. `grep -rE "tasks/(todo|spec)\.md"` finds root-level paths only in moved history files.
 6. A fresh-context reviewer checks the diff against this spec and your original requests before the PR opens.
 7. Both CI jobs, Ubuntu and macOS, are green on the PR. I can't run macOS locally, so CI is the only check for it.
