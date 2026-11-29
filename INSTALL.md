@@ -54,7 +54,7 @@ Read the clone's `.claude/settings.json` and any target settings you will merge 
 | PreToolUse | Claude Code with jq and a POSIX shell | Best-effort text guard for common destructive Bash spellings. Invalid command payloads or a missing parser block the call. |
 | PostToolUse: format | The project already has Biome | Formats project files after Edit/Write. Checks physical containment; skips file symlinks and node_modules. Directory symlinks within the project are allowed. |
 | PostToolUse: audit | npm and an npm lockfile are present | Runs `npm audit` after Edit/Write changes to a manifest/lockfile. It reports after the write; it cannot undo it. |
-| SessionStart | Claude Code | Adds task notes and five commits to context. Keep task notes concise. |
+| SessionStart | Claude Code | Prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise. |
 | Stop | The project has suitable local checks | A bounded verification reminder: runs tests/type checks, requests another turn on failure, and permits a blocked handoff on continuation. It does not certify success. |
 
 Adapt format/audit/Stop commands to tools the project already uses, or omit them. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard.

@@ -13,14 +13,14 @@ It works with any agent that reads `AGENTS.md`. Claude Code gets two extras: opt
 | How agents fail | The playbook's answer | Where it lives |
 |---|---|---|
 | Guesses at an unclear requirement | Attended and unattended modes, recorded assumptions, stop conditions | `AGENTS.md` |
-| Builds the wrong thing, or too much | A spec first, with an out-of-scope list and draft test names | `tasks/spec.md` |
+| Builds the wrong thing, or too much | For high-risk work, a spec first, with scope, acceptance criteria, and draft test names | `tasks/<issue-or-task-id>/spec.md` |
 | Says done with no proof | Verification defined before the code, then a reviewer that did not write it | `AGENTS.md`, the `Stop` hook |
 | Writes a lot and runs none of it | Red, green, refactor, one behavior at a time | `AGENTS.md` |
-| Forgets everything between sessions | A committed `tasks/` folder and a Resuming From Here block | `tasks/`, the `SessionStart` hook |
-| Repeats a corrected mistake | Lessons written down the moment they happen | `tasks/lessons.md` |
+| Forgets everything between sessions | A committed folder per task and a Resuming From Here block | `tasks/`, the `SessionStart` hook |
+| Repeats a corrected mistake | Lessons the user confirmed for future tasks | `tasks/lessons.md` |
 | Obeys text it found, or runs something destructive | Fetched text is data. Destructive commands need a person. | `AGENTS.md`, the `PreToolUse` hook |
 
-Attention is the budget. The core file stays short because every agent loads it on every session. The full reference sits behind a routing table, so an agent opens one section at a time. Hook commands run outside the model; their task notes and diagnostics still use context.
+Attention is the budget. The core file stays short because every agent loads it on every session. The full reference sits behind a routing table, so an agent opens one section at a time. Hook commands run outside the model; their output, such as lessons and diagnostics, still uses context.
 
 The reference states the principle directly:
 
@@ -72,7 +72,7 @@ Read [`.claude/settings.json`](.claude/settings.json) before enabling it. Hooks 
 - **Command guard:** blocks common destructive Bash spellings and rejects invalid input or a missing parser. This is best-effort text matching. It can block harmless quoted text and miss aliases, scripts, computed paths, or other shell syntax. Use harness permissions and OS sandboxing as the security boundary.
 - **Formatting:** uses the project's installed Biome after Edit/Write, checks physical project containment, and skips file symlinks and node_modules. Directory symlinks within the project are allowed. It is not protection against concurrent filesystem changes or a malicious formatter.
 - **Dependency audit:** runs `npm audit` after Edit/Write changes to a manifest or npm lockfile, only when npm and its lockfile are present. It reports after the write. Adapt or omit it for other package managers.
-- **Session state:** adds task notes and five commits to context. Keep the notes short.
+- **Session state:** prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons short.
 - **Stop reminder:** runs local tests and available TypeScript checks, then requests another turn on failure. The continuation guard allows a blocked handoff; a successful Stop is not proof that tests passed. Keep CI as the final check.
 
 The hooks never download a missing tool. Adapt them to tools already in your project, or omit them. The [installation guide](INSTALL.md) covers setup and upgrades; there is no separate copy recipe to keep in sync.
@@ -80,9 +80,9 @@ The hooks never download a missing tool. Adapt them to tools already in your pro
 ## Day to day
 
 - Agents load `AGENTS.md` on every session. They open the reference only when a rule points there. In Claude Code, `/engineering-playbook` loads the routing table.
-- Non-trivial work starts with `tasks/spec.md` and a plan in `tasks/todo.md`. Both get committed.
-- Every session ends with a Resuming From Here block, so the next session needs no briefing.
-- After any correction, the agent adds a line to `tasks/lessons.md`.
+- High-risk work starts with `tasks/<issue-or-task-id>/spec.md`. A change is high-risk when it could lose data or touches an interface, schema, auth, secrets, payments, permissions, infrastructure, CI, or dependencies. Routine changes skip the spec.
+- A task that needs a handoff ends with a Resuming From Here block in its `todo.md`, so the next session needs no briefing.
+- The agent adds a line to `tasks/lessons.md` once you confirm the lesson applies to future tasks. Unattended runs propose lessons in the PR.
 - Parts 6 and 7 of the reference are written for you, not the agent. They cover prompt patterns and how to build skills, rules, subagents, and hooks.
 
 ## Working on the kit

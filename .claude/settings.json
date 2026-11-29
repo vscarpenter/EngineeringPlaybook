@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { [ -f tasks/todo.md ] && echo '## tasks/todo.md' && cat tasks/todo.md; [ -f tasks/lessons.md ] && echo '## tasks/lessons.md' && cat tasks/lessons.md; git log --oneline -5 2>/dev/null; } ; true"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && cd \"$CLAUDE_PROJECT_DIR\" || exit 0; [ -f tasks/lessons.md ] && echo '## tasks/lessons.md' && cat tasks/lessons.md; for f in tasks/*/todo.md; do [ -f \"$f\" ] && printf 'Task notes: %s\\n' \"$f\"; done; git log --oneline -5 2>/dev/null; true"
           }
         ]
       }

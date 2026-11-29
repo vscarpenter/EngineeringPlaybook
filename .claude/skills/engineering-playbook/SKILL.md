@@ -1,6 +1,6 @@
 ---
 name: engineering-playbook
-description: Full Engineering Playbook reference (spec workflow, verification, TDD, code standards, git and PR rules, ADRs, Definition of Done, unattended-mode stop conditions, Claude Code primitives). Use when AGENTS.md points to a playbook section, when planning non-trivial work, when writing a spec or ADR, when checking a PR against the Definition of Done, or when unsure how a core rule applies to an edge case.
+description: Full Engineering Playbook reference (spec workflow, verification, TDD, code standards, git and PR rules, ADRs, Definition of Done, unattended-mode stop conditions, Claude Code primitives). Use when AGENTS.md points to a playbook section, when planning high-risk work, when writing a spec or ADR, when checking a PR against the Definition of Done, or when unsure how a core rule applies to an edge case.
 ---
 
 # Engineering Playbook
@@ -10,7 +10,7 @@ The always-on rules are already in context from `AGENTS.md`. Do not re-read them
 | Need | Section |
 |---|---|
 | Deciding attended vs unattended, stop conditions | 1.2 Operating modes |
-| Deciding whether work is trivial, writing or updating a spec | 1.3 Spec-driven development |
+| Deciding whether work is high-risk, writing or updating a spec | 1.3 Spec-driven development |
 | Choosing a verification method, elegance check, independent review | 1.4 Verification first |
 | `tasks/` file lifecycle, handoff block, context budget | 1.6 Context, commits, and handoff |
 | Untrusted content, secrets, destructive operations | 1.9 Agent security |

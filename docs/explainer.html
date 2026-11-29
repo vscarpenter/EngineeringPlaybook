@@ -751,7 +751,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 <header class="hero">
   <div class="hero-inner">
     <div>
-      <p class="eyebrow" data-rise style="--i:0">Engineering Playbook v1.0 · an explainer</p>
+      <p class="eyebrow" data-rise style="--i:0">Engineering Playbook v2.0 · an explainer</p>
       <h1 data-rise style="--i:1">What it takes for an agent to say <mark style="--i:3">“done.”</mark></h1>
       <p class="lede" data-rise style="--i:2">The Engineering Playbook is a set of operating rules for AI coding agents and the people who run them. It names the common ways an agent fails, then answers each one with a gate the agent has to pass.</p>
       <blockquote class="rule" data-rise style="--i:3">
@@ -867,7 +867,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <h2>How a task moves</h2>
       <p class="refs">Playbook Part 1, Part 3, Part 4</p>
       <div class="prose">
-        <p>Non-trivial work follows one path. A change counts as trivial only when it meets all five conditions in 1.3. Most steps leave a file in the repository, so a reviewer or the next session can check the work without asking.</p>
+        <p>High-risk work follows one path. A change is high-risk when it could lose or corrupt user data, or when it changes a public interface, schema, authentication, secrets handling, payments, permissions, infrastructure, CI, or dependencies (1.3). A routine change skips the spec and the reviewer: plan briefly, build test-first, verify, and commit. Most steps leave a file in the repository, so a reviewer or the next session can check the work without asking.</p>
       </div>
 
       <ol class="path" role="list">
@@ -890,7 +890,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <h3>Write the spec</h3>
             <p>Goal, inputs and outputs, constraints, edge cases, out of scope, acceptance criteria, and a draft test or verification check for each criterion.</p>
           </div>
-          <div class="step-meta"><span class="label">1.3 · tasks/spec.md</span><span>Gate: approval when attended. Commit and continue when unattended.</span></div>
+          <div class="step-meta"><span class="label">1.3 · tasks/&lt;issue-or-task-id&gt;/spec.md</span><span>Gate: approval when attended. Commit and continue when unattended.</span></div>
         </li>
         <li class="step">
           <div class="step-body">
@@ -904,7 +904,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <h3>Plan</h3>
             <p>Checkable items, written before any code changes. The agent marks each one done as it happens, never in a batch at the end.</p>
           </div>
-          <div class="step-meta"><span class="label">1.6 · tasks/todo.md</span><span>Also holds assumptions and the review.</span></div>
+          <div class="step-meta"><span class="label">1.6 · tasks/&lt;issue-or-task-id&gt;/todo.md</span><span>Also holds assumptions and the review.</span></div>
         </li>
         <li class="step">
           <div class="step-body">
@@ -928,19 +928,19 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <h3>Review</h3>
             <p>The agent re-reads every changed file and runs the elegance check. A fresh context or a read-only reviewer then reads the supplied diff against the request and the spec. The agent checks each finding, fixes the valid ones, and records the rest. Reviewers get no unrestricted shell; running checks requires an enforced read-only environment.</p>
           </div>
-          <div class="step-meta"><span class="label">1.4 · tasks/todo.md</span><span>Gate: every finding fixed, or declined with a reason. Declining a BLOCKING finding takes evidence.</span></div>
+          <div class="step-meta"><span class="label">1.4 · PR description</span><span>Gate: every finding fixed, or declined with a reason. Declining a BLOCKING finding takes evidence.</span></div>
         </li>
         <li class="step">
           <div class="step-body">
             <h3>Prepare the handoff</h3>
-            <p>Write the Resuming From Here block, then run the full applicable suite. Review and stage only task-owned changes, including the handoff, and commit. Check the final status and preserve pre-existing work.</p>
+            <p>When work remains or a decision is open, write the Resuming From Here block, then run the full applicable suite. Review and stage only task-owned changes, including the handoff, and commit. Check the final status and preserve pre-existing work.</p>
           </div>
-          <div class="step-meta"><span class="label">1.6 · tasks/todo.md</span><span>If verification stays red, record a blocked handoff and preserve task work separately.</span></div>
+          <div class="step-meta"><span class="label">1.6 · tasks/&lt;issue-or-task-id&gt;/todo.md</span><span>If verification stays red, record a blocked handoff and preserve task work separately.</span></div>
         </li>
         <li class="step">
           <div class="step-body">
             <h3>Ship</h3>
-            <p>Push the verified commit and open a pull request of 400 lines or fewer with one logical concern. The description lists every assumption the agent made. Report the commit and verification results.</p>
+            <p>Push the verified commit and open a pull request of 400 lines or fewer with one logical concern. An attended agent confirms before it pushes. The description lists every assumption the agent made. Report the commit and verification results.</p>
           </div>
           <div class="step-meta"><span class="label">Part 4</span><span>The Stop hook is a bounded reminder, not proof of successful completion.</span></div>
         </li>
@@ -959,11 +959,11 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <p class="panel-ref">Playbook 1.2 · Operating modes</p>
           <h3>It guesses at an unclear requirement</h3>
           <div class="panel-field"><p class="label">What goes wrong</p><p>The agent picks one reading of an ambiguous request and builds the whole solution on it.</p></div>
-          <div class="panel-field"><p class="label">The answer</p><p>Attended, the agent asks before assuming. Unattended, it takes the most reasonable reading, records it under Assumptions, and repeats it in the pull request. It prefers the choice that is easiest to undo.</p></div>
+          <div class="panel-field"><p class="label">The answer</p><p>Attended, the agent asks before assuming. Unattended, it takes the most reasonable reading and records it as an assumption in the pull request. It prefers the choice that is easiest to undo.</p></div>
           <div class="panel-quote"><p class="label">In the playbook’s words</p><blockquote><b>Never</b>, in either mode: <mark>silently interpret an ambiguous requirement and build an entire solution on an assumption that could be wrong.</mark></blockquote></div>
           <ul class="lives" role="list">
             <li><span class="label">Prose</span><span><code>AGENTS.md</code>, in context on every session</span></li>
-            <li><span class="label">Files</span><span><code>tasks/todo.md</code> holds the assumptions</span></li>
+            <li><span class="label">Files</span><span>The pull request holds the assumptions</span></li>
           </ul>
         </article>
 
@@ -971,11 +971,11 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <p class="panel-ref">Playbook 1.3 · Spec-driven development</p>
           <h3>It builds the wrong thing, or too much</h3>
           <div class="panel-field"><p class="label">What goes wrong</p><p>Scope grows a little with every step, and nobody wrote down what the work should deliver.</p></div>
-          <div class="panel-field"><p class="label">The answer</p><p>A spec comes first. It names what is out of scope, lists acceptance criteria, and ships a draft test or verification check for each one. When the work drifts, the spec changes before the code does.</p></div>
+          <div class="panel-field"><p class="label">The answer</p><p>For high-risk work, a spec comes first. It names what is out of scope, lists acceptance criteria, and ships a draft test or verification check for each one. When the work drifts, the spec changes before the code does.</p></div>
           <div class="panel-quote"><p class="label">In the playbook’s words</p><blockquote><b>Rule.</b> Code without a spec is a guess. <mark>A spec written after the code is a rationalization.</mark></blockquote></div>
           <ul class="lives" role="list">
             <li><span class="label">Prose</span><span><code>AGENTS.md</code>, in context on every session</span></li>
-            <li><span class="label">Files</span><span><code>tasks/spec.md</code> is the contract</span></li>
+            <li><span class="label">Files</span><span><code>tasks/&lt;issue-or-task-id&gt;/spec.md</code> is the contract</span></li>
           </ul>
         </article>
 
@@ -983,7 +983,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <p class="panel-ref">Playbook 1.4 · Verification first</p>
           <h3>It says done with no proof</h3>
           <div class="panel-field"><p class="label">What goes wrong</p><p>The agent reports success because the code looks right.</p></div>
-          <div class="panel-field"><p class="label">The answer</p><p>The agent defines the verification method before it writes code, then runs it unprompted. Non-trivial changes pass a four-part elegance check. A reviewer that did not write the code reads the diff, and the agent answers every finding.</p></div>
+          <div class="panel-field"><p class="label">The answer</p><p>The agent defines the verification method before it writes code, then runs it unprompted. High-risk changes pass a four-part elegance check. A reviewer that did not write the code reads the diff, and the agent answers every finding.</p></div>
           <div class="panel-quote"><p class="label">In the playbook’s words</p><blockquote><mark>The agent that wrote the code does not get the last word on it.</mark></blockquote></div>
           <ul class="lives" role="list">
             <li><span class="label">Prose</span><span><code>AGENTS.md</code>, in context on every session</span></li>
@@ -1006,11 +1006,11 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <p class="panel-ref">Playbook 1.6 · Context, commits, and handoff</p>
           <h3>It forgets everything between sessions</h3>
           <div class="panel-field"><p class="label">What goes wrong</p><p>A new session starts cold, and the human explains the project again.</p></div>
-          <div class="panel-field"><p class="label">The answer</p><p>State lives in git and in a committed <code>tasks/</code> directory. Every session ends with a Resuming From Here block. A hook prints the task files back into context on startup, resume, and compaction.</p></div>
+          <div class="panel-field"><p class="label">The answer</p><p>State lives in git and in a committed <code>tasks/</code> directory, with one folder per task. A task that needs a handoff ends with a Resuming From Here block. A hook prints the lessons and lists each task’s notes on startup, resume, and compaction.</p></div>
           <div class="panel-quote"><p class="label">In the playbook’s words</p><blockquote><b>Rule.</b> A clean handoff is as important as clean code. <mark>If another session cannot resume without a briefing, the handoff failed.</mark></blockquote></div>
           <ul class="lives" role="list">
-            <li><span class="label">Files</span><span><code>tasks/todo.md</code> and <code>tasks/lessons.md</code></span></li>
-            <li><span class="label">Hook</span><span><code>SessionStart</code> re-injects them</span></li>
+            <li><span class="label">Files</span><span><code>tasks/&lt;issue-or-task-id&gt;/todo.md</code> and <code>tasks/lessons.md</code></span></li>
+            <li><span class="label">Hook</span><span><code>SessionStart</code> prints the lessons and lists the notes</span></li>
           </ul>
         </article>
 
@@ -1018,10 +1018,10 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <p class="panel-ref">Playbook 1.7 · Learning from corrections</p>
           <h3>It repeats a mistake the user already corrected</h3>
           <div class="panel-field"><p class="label">What goes wrong</p><p>A correction fixes today’s output and is gone tomorrow.</p></div>
-          <div class="panel-field"><p class="label">The answer</p><p>After any correction, the agent writes the lesson down right away. A lesson that applies across projects becomes a proposed edit to <code>AGENTS.md</code>.</p></div>
+          <div class="panel-field"><p class="label">The answer</p><p>The agent adds a lesson once the user confirms it applies to future tasks. Unattended, it lists proposed lessons in the pull request and leaves the file alone. A confirmed lesson that applies across projects becomes a proposed edit to <code>AGENTS.md</code>.</p></div>
           <div class="panel-quote"><p class="label">In the playbook’s words</p><blockquote><b>Rule.</b> Corrections are learning contracts. <mark>A mistake that recurs after being corrected once is a process failure, not a knowledge gap.</mark></blockquote></div>
           <ul class="lives" role="list">
-            <li><span class="label">Files</span><span><code>tasks/lessons.md</code>, permanent and pruned to a screen</span></li>
+            <li><span class="label">Files</span><span><code>tasks/lessons.md</code>, confirmed by the user and pruned to a screen</span></li>
           </ul>
         </article>
 
@@ -1051,7 +1051,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
         <div class="mode-row">
           <h3>An unclear requirement</h3>
           <p><span class="mode-tag">Attended</span>Ask before assuming.</p>
-          <p><span class="mode-tag">Unattended</span>Take the most reasonable reading and proceed. Record it under Assumptions and repeat it in the pull request.</p>
+          <p><span class="mode-tag">Unattended</span>Take the most reasonable reading and proceed. Record it as an assumption in the pull request.</p>
         </div>
         <div class="mode-row">
           <h3>The spec</h3>
@@ -1066,22 +1066,23 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
         <div class="mode-row">
           <h3>A broken plan</h3>
           <p><span class="mode-tag">Attended</span>Stop and re-plan. Do not push through by guessing forward.</p>
-          <p><span class="mode-tag">Unattended</span>After the second broken plan, stop and leave a Needs decision note, even if the fix seems obvious.</p>
+          <p><span class="mode-tag">Unattended</span>After two unsuccessful approaches to the same blocker, or three failures of a gate for the same reason, pause that step and leave a Needs decision note, even if the fix seems obvious.</p>
         </div>
       </div>
 
       <div class="stops">
-        <h3>When an unattended agent stops</h3>
+        <h3>When an unattended agent pauses a step</h3>
         <ol role="list">
           <li>The change is destructive or hard to reverse.</li>
           <li>The work touches authentication, secrets, payments, or permissions beyond the ticket.</li>
           <li>It needs new credentials or third-party accounts.</li>
-          <li>The plan has broken twice.</li>
+          <li>Two approaches to the same blocker have failed, or a gate has failed three times for the same reason.</li>
+          <li>A needed dependency has not been approved.</li>
           <li>An independent review raised a BLOCKING finding the agent can neither fix nor disprove with evidence, or one is still open after the re-review.</li>
           <li>The task conflicts with the rules.</li>
           <li>Only a person can clear the next step, such as a denied permission, a sandbox limit, or a hook that asks for confirmation.</li>
         </ol>
-        <p>Progress reports, offers to keep going, and lists of decisions that block nothing are not stopping points. The agent keeps going until the task is done or a rule says to stop.</p>
+        <p>The agent records a Needs decision note and continues any independent work. Progress reports, offers to keep going, and lists of decisions that block nothing are not stopping points. The agent keeps going until the task is done or a rule says to stop.</p>
       </div>
     </section>
 
@@ -1115,7 +1116,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr>
               <th scope="row"><code>SessionStart</code></th>
               <td>Startup, resume, compaction</td>
-              <td>Prints <code>tasks/todo.md</code>, <code>tasks/lessons.md</code>, and the last five commits into context.</td>
+              <td>Prints <code>tasks/lessons.md</code>, lists each task’s <code>todo.md</code>, and prints the last five commits into context.</td>
               <td><span class="exit exit--pass">exit 0</span><br>It never blocks.</td>
             </tr>
             <tr>
@@ -1141,32 +1142,32 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <h2>Memory across sessions</h2>
       <p class="refs">Playbook 1.6 and 1.7</p>
       <div class="prose">
-        <p>The playbook does not trust chat history. It tells agents to “keep state in <code>tasks/</code> and git, not in chat history,” so compaction or a fresh session loses nothing. Three committed files carry that state.</p>
+        <p>The playbook does not trust chat history. It tells agents to “keep state in <code>tasks/</code> and git, not in chat history,” so compaction or a fresh session loses nothing. Two files per task and one permanent file carry that state.</p>
       </div>
 
       <div class="tree">
         <p class="tree-root" id="tree-root">tasks/</p>
         <ul role="list" aria-labelledby="tree-root">
           <li>
-            <code class="tree-name">spec.md</code>
-            <span class="tree-what">The contract for the current piece of work.</span>
+            <code class="tree-name">&lt;issue-or-task-id&gt;/spec.md</code>
+            <span class="tree-what">The contract for one high-risk piece of work.</span>
             <span class="tree-life"><span class="label">Lifetime</span> Per task. Moves to <code>docs/specs/</code> on merge if it is worth keeping.</span>
           </li>
           <li>
-            <code class="tree-name">todo.md</code>
-            <span class="tree-what">The plan, progress, assumptions, and a review section when the task closes.</span>
-            <span class="tree-life"><span class="label">Lifetime</span> Per task. Reset when the task closes.</span>
+            <code class="tree-name">&lt;issue-or-task-id&gt;/todo.md</code>
+            <span class="tree-what">The plan, progress, assumptions, and a review section, for a task that needs a handoff.</span>
+            <span class="tree-life"><span class="label">Lifetime</span> Per task. The folder is deleted when the task closes.</span>
           </li>
           <li>
             <code class="tree-name">lessons.md</code>
-            <span class="tree-what">Corrections and gotchas specific to this codebase.</span>
+            <span class="tree-what">Corrections and gotchas the user confirmed for this codebase.</span>
             <span class="tree-life"><span class="label">Lifetime</span> Permanent. Pruned when it grows past a screen.</span>
           </li>
         </ul>
       </div>
 
       <div class="prose prose--after">
-        <p>Before a session ends, the agent writes a Resuming From Here block, runs the full applicable suite, and commits the verified task-owned changes including that block. It then checks status and reports the commit. The block says what is done, what is next, what blocks the work, and what the agent assumed. An unattended session adds a Needs decision block when a stop condition fired. A failed suite requires a blocked handoff; recovery preserves unrelated edits.</p>
+        <p>When a task needs a handoff, the agent writes a Resuming From Here block, runs the full applicable suite, and commits the verified task-owned changes including that block. It then checks status and reports the commit. The block says what is done, what is next, what blocks the work, and what the agent assumed. An unattended session adds a Needs decision block when a stop condition fired. A failed suite requires a blocked handoff; recovery preserves unrelated edits.</p>
       </div>
     </section>
 
@@ -1223,7 +1224,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <li>Refactor step completed after green: no dead code, no over-fit logic.</li>
             <li>All applicable tests pass. The full applicable suite ran before the final commit.</li>
             <li>Linting, formatting, and type checking pass with no suppressions.</li>
-            <li>Non-trivial changes and PRs: independent review ran in a fresh context. Every finding is fixed or declined with a reason. A declined BLOCKING finding has evidence.</li>
+            <li>Independent review ran in a fresh context, or a separate pass is labeled self-review. Every finding is fixed or declined with a reason. A declined BLOCKING finding has evidence.</li>
+            <li>Data-loss risk: the recovery plan is documented and a person confirmed it.</li>
           </ul>
         </div>
         <div>
@@ -1235,7 +1237,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <li>New dependencies reviewed, audited, and locked.</li>
             <li>Feature flags named, owned, and given a removal date.</li>
             <li>Accessibility baseline met for frontend work.</li>
-            <li><code>tasks/todo.md</code> has a Review section and a Resuming From Here block.</li>
+            <li>A task that needs a handoff has a Review section and a Resuming From Here block in its <code>todo.md</code>.</li>
           </ul>
         </div>
       </div>
@@ -1271,7 +1273,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 <footer class="foot">
   <div class="foot-inner">
     <p class="closing">“Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.”</p>
-    <small>Vinny Carpenter, Engineering Playbook v1.0, September 2026. Every quotation on this page comes from the playbook reference.</small>
+    <small>Vinny Carpenter, Engineering Playbook v2.0, November 2026. Every quotation on this page comes from the playbook reference.</small>
   </div>
 </footer>
 
