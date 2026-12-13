@@ -203,12 +203,30 @@ mark {
   display: grid;
   gap: var(--s7);
 }
+.eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+}
 .eyebrow {
   font: 500 var(--fs-xs) / 1.3 var(--mono);
   font-stretch: 88%;
   color: var(--ink-3);
-  margin-bottom: var(--s5);
 }
+.theme-toggle {
+  font: 550 var(--fs-xs) / 1.2 var(--mono);
+  font-stretch: 88%;
+  color: var(--ink-2);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: .35rem .65rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--ink); border-color: var(--line-strong); }
 h1 {
   font-size: var(--fs-h1);
   font-weight: 900;
@@ -751,7 +769,10 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 <header class="hero">
   <div class="hero-inner">
     <div>
-      <p class="eyebrow" data-rise style="--i:0">Engineering Playbook v2.0 · an explainer</p>
+      <div class="eyebrow-row" data-rise style="--i:0">
+        <p class="eyebrow">Engineering Playbook v2.0 · an explainer</p>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme">Theme: Auto</button>
+      </div>
       <h1 data-rise style="--i:1">What it takes for an agent to say <mark style="--i:3">“done.”</mark></h1>
       <p class="lede" data-rise style="--i:2">The Engineering Playbook is a set of operating rules for AI coding agents and the people who run them. It names the common ways an agent fails, then answers each one with a gate the agent has to pass.</p>
       <blockquote class="rule" data-rise style="--i:3">
@@ -833,6 +854,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
               <li class="seg seg--human"><span class="seg-bar" aria-hidden="true"></span><span class="seg-label">Part 7 · Claude Code primitives</span></li>
               <li class="seg seg--agent"><span class="seg-bar" aria-hidden="true"></span><span class="seg-label">Part 8 · Red flags</span></li>
               <li class="seg seg--meta"><span class="seg-bar" aria-hidden="true"></span><span class="seg-label">Appendix A</span></li>
+              <li class="seg seg--meta"><span class="seg-bar" aria-hidden="true"></span><span class="seg-label">Appendix B</span></li>
             </ol>
           </div>
         </div>
@@ -1091,7 +1113,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <p class="refs">Playbook 7.5 · .claude/settings.json</p>
       <div class="prose">
         <p>A configured hook runs at its event whether or not the agent remembers the rule. Its command runs outside the model, but returned task state and diagnostics use context. Each hook acts only on tools the project already has, and none downloads anything.</p>
-        <p>These checks are best effort. A shell-text filter cannot recognize every destructive operation. Read the <a href="../README.md#optional-hooks">prerequisites and limits</a>, and configure harness permissions and sandboxing for the access the agent needs.</p>
+        <p>These checks are best effort. A shell-text filter cannot recognize every destructive operation. Read the <a href="https://github.com/vscarpenter/EngineeringPlaybook/blob/main/README.md#optional-hooks">prerequisites and limits</a>, and configure harness permissions and sandboxing for the access the agent needs.</p>
       </div>
 
       <div class="table-wrap" tabindex="0" role="region" aria-labelledby="cap-hooks">
@@ -1246,7 +1268,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
     <section class="section" id="kit">
       <h2>What ships in the kit</h2>
       <div class="prose">
-        <p>Start with the <a href="../README.md#quick-start">quick-start prompt</a>. The agent follows <a href="../INSTALL.md">one installation and upgrade guide</a>, shows a proposed merge, preserves your project’s rules and hooks, and records the source commit after verification. The Project section captures your stack, commands, verification tools, patterns, and gotchas.</p>
+        <p>Start with the <a href="https://github.com/vscarpenter/EngineeringPlaybook/blob/main/README.md#quick-start">quick-start prompt</a>. The agent follows <a href="https://github.com/vscarpenter/EngineeringPlaybook/blob/main/INSTALL.md">one installation and upgrade guide</a>, shows a proposed merge, preserves your project’s rules and hooks, and records the source commit after verification. The Project section captures your stack, commands, verification tools, patterns, and gotchas.</p>
       </div>
 
       <div class="kit">
@@ -1279,6 +1301,27 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 
 <script>
 (() => {
+  // Explicit theme toggle using the existing :root[data-theme] tokens.
+  const themeBtn = document.getElementById("theme-toggle");
+  if (themeBtn) {
+    const modes = ["auto", "light", "dark"];
+    const labels = { auto: "Theme: Auto", light: "Theme: Light", dark: "Theme: Dark" };
+    let mode = "auto";
+    try {
+      const saved = localStorage.getItem("ep-explainer-theme");
+      if (modes.includes(saved)) mode = saved;
+    } catch (_) {}
+    const apply = (next) => {
+      mode = next;
+      if (mode === "auto") document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", mode);
+      themeBtn.textContent = labels[mode];
+      try { localStorage.setItem("ep-explainer-theme", mode); } catch (_) {}
+    };
+    apply(mode);
+    themeBtn.addEventListener("click", () => apply(modes[(modes.indexOf(mode) + 1) % modes.length]));
+  }
+
   // The ledger ships as seven readable articles. This upgrades it to tabs.
   const ledger = document.querySelector("[data-ledger]");
   if (ledger) {

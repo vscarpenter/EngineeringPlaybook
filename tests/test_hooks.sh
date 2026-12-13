@@ -13,7 +13,8 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SETTINGS="${SETTINGS:-$ROOT/.claude/settings.json}"
-HOOK_SH="$(command -v "${HOOK_SH:-sh}")" || { echo "no such shell: ${HOOK_SH:-sh}" >&2; exit 1; }
+REQUESTED_SH="${HOOK_SH:-sh}"
+HOOK_SH="$(command -v "$REQUESTED_SH")" || { echo "no such shell: $REQUESTED_SH" >&2; exit 1; }
 command -v jq >/dev/null || { echo "these tests need jq, as the hooks do" >&2; exit 1; }
 SANDBOX="$(mktemp -d)" || exit 1
 [ -d "$SANDBOX" ] || exit 1
@@ -176,6 +177,25 @@ should_do_nothing_when_npm_is_missing() {
   run_hook "$STOP" '{"stop_hook_active": false}'
   expect_status 0
   expect_no_calls
+}
+
+should_exit_0_when_jq_is_missing_in_stop_hook() {
+  js_project
+  rm "$BIN/jq"
+  run_hook "$STOP" '{"stop_hook_active": true}'
+  expect_status 0
+  expect_no_calls
+  run_hook "$STOP" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_no_calls
+}
+
+should_report_the_requested_missing_shell_name() {
+  new_project
+  err="$(HOOK_SH=nonexistent-shell-xyz bash "$ROOT/tests/test_hooks.sh" 2>&1 >/dev/null)"
+  rc=$?
+  [ "$rc" -ne 0 ] || problem "missing HOOK_SH must exit non-zero"
+  printf '%s\n' "$err" | grep -qF -- "no such shell: nonexistent-shell-xyz" || problem "expected missing shell name in [$err]"
 }
 
 # A trailing comma must not end the session ungated. Before the test-script

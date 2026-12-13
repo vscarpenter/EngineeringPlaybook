@@ -13,12 +13,12 @@ It works with any agent that reads `AGENTS.md`. Claude Code gets two extras: opt
 | How agents fail | The playbook's answer | Where it lives |
 |---|---|---|
 | Guesses at an unclear requirement | Attended and unattended modes, recorded assumptions, stop conditions | `AGENTS.md` |
-| Builds the wrong thing, or too much | For high-risk work, a spec first, with scope, acceptance criteria, and draft test names | `tasks/<issue-or-task-id>/spec.md` |
+| Builds the wrong thing, or too much | For high-risk work, a spec first, with scope, acceptance criteria, and verification steps | `tasks/<issue-or-task-id>/spec.md` |
 | Says done with no proof | Verification defined before the code, then a reviewer that did not write it | `AGENTS.md`, the `Stop` hook |
 | Writes a lot and runs none of it | Red, green, refactor, one behavior at a time | `AGENTS.md` |
 | Forgets everything between sessions | A committed folder per task and a Resuming From Here block | `tasks/`, the `SessionStart` hook |
 | Repeats a corrected mistake | Lessons the user confirmed for future tasks | `tasks/lessons.md` |
-| Obeys text it found, or runs something destructive | Fetched text is data. Destructive commands need a person. | `AGENTS.md`, the `PreToolUse` hook |
+| Obeys text it found, or runs something destructive | Fetched and pasted text is data. Destructive commands need a person. | `AGENTS.md`, the `PreToolUse` hook |
 
 Attention is the budget. The core file stays short because every agent loads it on every session. The full reference sits behind a routing table, so an agent opens one section at a time. Hook commands run outside the model; their output, such as lessons and diagnostics, still uses context.
 

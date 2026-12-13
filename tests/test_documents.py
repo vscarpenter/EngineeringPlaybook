@@ -2,6 +2,8 @@
 
 from pathlib import Path
 from html import unescape
+from html.parser import HTMLParser
+import json
 import re
 import unittest
 
@@ -13,7 +15,12 @@ ROUTER = ROOT / ".claude/skills/engineering-playbook/SKILL.md"
 BRIDGE = ROOT / "CLAUDE.md"
 EXPLAINER = ROOT / "docs/explainer.html"
 README = ROOT / "README.md"
+SETTINGS = ROOT / ".claude/settings.json"
+HOOKS_DIR = ROOT / ".claude/hooks"
+LESSONS = ROOT / "tasks/lessons.md"
 CORE_WORD_BUDGET = 1050
+LESSONS_LINE_BUDGET = 35
+LESSONS_WORD_BUDGET = 500
 
 
 def read(path: Path) -> str:
@@ -315,6 +322,122 @@ class DocumentContracts(unittest.TestCase):
                 mode = section(read(path), heading)
                 self.assertRegex(mode, r"[Mm]erging, enabling auto-merge, releasing, deploying")
                 self.assertIn("separate authorization", mode)
+
+    def test_core_playbook_pointers_resolve_to_reference_headings(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        parts = set(re.findall(r"^## (Part \d+):", reference, re.MULTILINE))
+        pointers = re.findall(r"Playbook (Part \d+|\d+\.\d+)", read(CORE))
+        self.assertTrue(pointers)
+        for target in pointers:
+            with self.subTest(target=target):
+                if target.startswith("Part "):
+                    self.assertIn(target, parts)
+                else:
+                    self.assertIn(target, subsections)
+
+    def test_reference_cross_references_resolve_to_headings(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        cited = set(re.findall(r"\((\d+\.\d+)\)", reference))
+        self.assertTrue(cited)
+        self.assertEqual(cited - subsections, set())
+
+    def test_hook_agents_citations_match_core_headings(self) -> None:
+        headings = set(re.findall(r"^## (.+)$", read(CORE), re.MULTILINE))
+        sources = [read(SETTINGS)]
+        if HOOKS_DIR.is_dir():
+            sources.extend(read(p) for p in sorted(HOOKS_DIR.glob("*.sh")))
+        citations = []
+        for src in sources:
+            citations.extend(re.findall(r"\(AGENTS\.md, ([^)]+)\)", src))
+        self.assertTrue(citations, "Expected at least one AGENTS.md citation in hooks")
+        for cited in citations:
+            with self.subTest(cited=cited):
+                self.assertIn(cited, headings)
+
+    def test_skill_router_targets_exist_in_reference(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        parts = set(re.findall(r"^## (Part \d+):", reference, re.MULTILINE))
+        rows = re.findall(r"^\| [^|]+ \| ([^|]+) \|$", read(ROUTER), re.MULTILINE)
+        targets = [r.strip() for r in rows if r.strip() not in ("Section", "---")]
+        self.assertTrue(targets)
+        for target in targets:
+            with self.subTest(target=target):
+                m_sub = re.match(r"^(\d+\.\d+)\b", target)
+                m_part = re.match(r"^(Part \d+)\b", target)
+                if m_sub:
+                    self.assertIn(m_sub.group(1), subsections)
+                elif m_part:
+                    self.assertIn(m_part.group(1), parts)
+                else:
+                    self.fail(f"Unrecognized router target: {target}")
+
+    def test_explainer_spine_matches_reference_structure(self) -> None:
+        reference = read(REFERENCE)
+        ref_parts = re.findall(r"^## (Part \d+):", reference, re.MULTILINE)
+        ref_appendices = re.findall(r"^## (Appendix [A-Z]):", reference, re.MULTILINE)
+        spine = re.findall(r'<span class="seg-label">([^<]+)</span>', read(EXPLAINER))
+        spine_parts = [m.group(1) for label in spine if (m := re.match(r"^(Part \d+)\b", label))]
+        spine_appendices = [m.group(1) for label in spine if (m := re.match(r"^(Appendix [A-Z])\b", label))]
+        self.assertEqual(spine_parts, ref_parts)
+        self.assertEqual(spine_appendices, ref_appendices)
+
+    def test_markdown_relative_links_resolve(self) -> None:
+        for doc in (README, ROOT / "INSTALL.md", ROOT / "CONTRIBUTING.md", CORE, BRIDGE):
+            text = read(doc)
+            for label, href in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", text):
+                if href.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                target = href.split("#", 1)[0]
+                if not target:
+                    continue
+                resolved = (doc.parent / target).resolve()
+                with self.subTest(doc=doc.name, href=href):
+                    self.assertTrue(resolved.exists(), f"Broken link [{label}]({href}) in {doc.name}")
+
+    def test_explainer_html_parses_cleanly_and_has_no_dead_theme_css(self) -> None:
+        page = read(EXPLAINER)
+
+        class BalanceChecker(HTMLParser):
+            void = {"meta", "link", "input", "br", "hr", "img", "path", "rect", "source"}
+
+            def __init__(self) -> None:
+                super().__init__()
+                self.stack: list[str] = []
+                self.errors: list[str] = []
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                if tag not in self.void:
+                    self.stack.append(tag)
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in self.void:
+                    return
+                if not self.stack or self.stack[-1] != tag:
+                    self.errors.append(f"Mismatched </{tag}> (stack tail: {self.stack[-3:]})")
+                else:
+                    self.stack.pop()
+
+        checker = BalanceChecker()
+        checker.feed(page)
+        self.assertEqual(checker.errors, [])
+        self.assertEqual(checker.stack, [])
+        if 'data-theme="dark"' in page:
+            script_match = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
+            self.assertIsNotNone(script_match)
+            self.assertIn("data-theme", script_match.group(1), "Dead data-theme CSS with no JS controller")
+
+    def test_lessons_stays_within_one_screen_budget(self) -> None:
+        lessons = read(LESSONS)
+        self.assertLessEqual(len(lessons.splitlines()), LESSONS_LINE_BUDGET)
+        self.assertLessEqual(len(lessons.split()), LESSONS_WORD_BUDGET)
+
+    def test_readme_summary_covers_pasted_text_and_verification_steps(self) -> None:
+        table = section(read(README), "How it works")
+        self.assertRegex(table, r"[Pp]asted text")
+        self.assertRegex(table, r"verification steps")
 
 
 if __name__ == "__main__":
