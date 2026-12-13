@@ -1,6 +1,6 @@
 # Engineering Playbook
 
-**Version 2.0, November 2026.** Supersedes Engineering Playbook 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. See `CHANGELOG.md` and Git history for version changes and upgrade notes.
+**Version 2.1, December 2026.** Supersedes Engineering Playbook 2.0 and 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. See `CHANGELOG.md` and Git history for version changes and upgrade notes.
 
 **Purpose.** How software gets specified, built, verified, and handed off in these repositories, whether the hands on the keyboard belong to a human or to an AI coding agent. This is the full reference. Agents load the distilled core (`AGENTS.md`) on every session and open this document when a section applies. Humans read this end to end once, then Parts 6 and 7 as needed.
 
@@ -611,4 +611,4 @@ The kit's `.claude/settings.json` and `.claude/hooks/*.sh` scripts are the canon
 
 > Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.
 >
-> Vinny Carpenter, Engineering Playbook v2.0
+> Vinny Carpenter, Engineering Playbook v2.1

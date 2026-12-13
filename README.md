@@ -76,7 +76,7 @@ Read [`.claude/settings.json`](.claude/settings.json) and `.claude/hooks/*.sh` b
 - **Session state (`.claude/hooks/session-start.sh`):** prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise.
 - **Stop reminder (`.claude/hooks/stop-verify.sh`):** runs local tests and available TypeScript checks, emits up to 30 lines of failure output, and requests another turn on failure. Exits 0 if `jq` is absent or `stop_hook_active` is true; a successful Stop is not proof that tests passed. Keep CI as the final check.
 
-The hooks never download a missing tool. Tested templates for Python (`pytest`/`ruff`/`mypy`), Go (`go test`), Rust (`cargo test`), `pnpm`, and local `gitleaks` secret scanning live in `examples/hooks/`. The [installation guide](INSTALL.md) covers setup and upgrades; there is no separate copy recipe to keep in sync.
+The hooks never download a missing tool. Tested templates for Python (`pytest`/`ruff`/`mypy`), Go (`go test`), Rust (`cargo test`), `pnpm`, and local `gitleaks` secret scanning live in [`examples/hooks/README.md`](examples/hooks/README.md). The [installation guide](INSTALL.md) covers setup and upgrades; there is no separate copy recipe to keep in sync.
 
 ## Day to day
 

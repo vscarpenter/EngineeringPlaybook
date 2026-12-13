@@ -2,6 +2,9 @@
 # PreToolUse (Bash) guard: best-effort protection against common destructive
 # commands, check bypasses, and direct commits to main/master.
 # Requires only POSIX sh, jq, and grep (no awk).
+# Known best-effort limits: heredoc bodies containing apostrophes, nested shell
+# strings (e.g. `bash -c "..."`), aliases/scripts, and local history rewrites
+# (`git rebase`, `git commit --amend`) are not blocked here.
 # Harness permissions and OS sandboxing remain the security boundary.
 
 block() {

@@ -302,6 +302,7 @@ class DocumentContracts(unittest.TestCase):
         self.assertEqual(set(stated), {version.group(1)})
         self.assertIn(f"Engineering Playbook v{version.group(1)}, {version.group(2)}", read(EXPLAINER))
         self.assertIn(f"Engineering Playbook v{version.group(1)}", read(REFERENCE))
+        self.assertIn(f"## {version.group(1)} ({version.group(2)})", read(ROOT / "CHANGELOG.md"))
 
     def test_session_hook_descriptions_say_it_lists_task_notes(self) -> None:
         for path in (README, ROOT / "INSTALL.md", EXPLAINER, BRIDGE):
@@ -401,6 +402,7 @@ class DocumentContracts(unittest.TestCase):
             REFERENCE,
             ROOT / ".claude/skills/qspec/SKILL.md",
             ROOT / ".claude/skills/qcheck/SKILL.md",
+            ROOT / "examples/hooks/README.md",
             *sorted((ROOT / "examples").glob("*.md")),
         ]
         for doc in docs:
@@ -558,6 +560,22 @@ class DocumentContracts(unittest.TestCase):
         self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904")
         self.assertIn("BASE_SHA:", wf)
         self.assertNotIn('git diff --check "${{', wf)
+
+    def test_example_hooks_readme_documents_every_template_with_valid_json(self) -> None:
+        readme = ROOT / "examples/hooks/README.md"
+        self.assertTrue(readme.exists(), "Missing examples/hooks/README.md")
+        text = read(readme)
+        scripts = sorted(p.name for p in (ROOT / "examples/hooks").glob("*.sh"))
+        self.assertTrue(scripts)
+        for name in scripts:
+            with self.subTest(script=name):
+                self.assertIn(name, text)
+        blocks = re.findall(r"```json\n(.*?)```", text, re.DOTALL)
+        self.assertTrue(blocks, "Expected copy-paste JSON snippets in examples/hooks/README.md")
+        for idx, block in enumerate(blocks):
+            with self.subTest(json_block=idx):
+                parsed = json.loads(block)
+                self.assertIn("hooks", parsed)
 
 
 if __name__ == "__main__":
