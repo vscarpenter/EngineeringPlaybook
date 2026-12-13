@@ -35,8 +35,8 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 
 ### Phase 4: Independent review, fixes, and re-review
 - [x] Run fresh-context read-only review (`research` subagent) against the user's request, `spec.md`, full diff (`main...HEAD`), and verification evidence.
-- [x] Fix all 6 BLOCKING, 9 IMPORTANT, and 7 NIT findings with red/green regression tests and commit fix diff.
-- [ ] Run scoped independent re-review of the BLOCKING fix diff (Playbook 1.4) and record final result.
+- [x] Fix all 6 BLOCKING, 9 IMPORTANT, and 7 NIT findings with red/green regression tests and commit fix diff (`4e19474`).
+- [x] Run scoped independent re-review of `4e19474`, pause per Playbook 1.4 rule 5 for user direction, fix all 5 BLOCKING, 4 IMPORTANT, and 4 NIT re-review findings, and commit with full green verification.
 
 ## Red and green evidence
 
@@ -65,6 +65,11 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 81 passed, 0 failed each.
 - Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 54 tests, OK. Both `<script>` blocks in `docs/explainer.html` pass `node --check`; `git diff --check main...HEAD` clean.
 
+### Phase 4b (Scoped Re-Review Fixes)
+- Red (`bash tests/test_hooks.sh`): 80 passed, 7 failed (quoted Git options, optional-arg/boolean `commit`/`branch` flags, redirection `&`, `\<newline>` continuations, missing-`awk` PATH, `--config-env`/brace/subshell/long-wrapper/ANSI-C `$'...'`/force-tag/checkout `-B`/multi-slash pathspecs, and `[mypy]` in `setup.cfg`).
+- Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 87 passed, 0 failed each.
+- Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 54 tests, OK. `sh -n` clean on all 10 hook scripts; `jq empty` exit 0; `git diff --check main...HEAD` clean.
+
 ## Review
 
 ### First independent review (`648b4e9f`, fresh read-only context on `main...74397ad`)
@@ -77,8 +82,15 @@ Found 6 BLOCKING, 9 IMPORTANT, 7 NIT. All 22 findings fixed:
 - **B6** (CI bare `git diff --check` no-op): updated `.github/workflows/hook-tests.yml` to `fetch-depth: 0` and diff against PR `base.sha...HEAD` or Git empty tree.
 - **I1–I9 & N1–N7**: updated all Stop hooks to cite `(AGENTS.md, Verification and review)` and verified in `test_documents.py`; replaced tautological `test_install.py` tests with real settings/script/INSTALL contracts; fixed `#theme-toggle` accessibility (`hidden` + dynamic visible label + FOUC `<head>` script) and explainer `.claude/hooks/` mentions; removed repo-only `explainer.md` from `CLAUDE.md` and added `.claude/rules/explainer.md` + `CONTRIBUTING.md` to `INSTALL.md`'s leave-behind list; restored sanitized contract table in `docs/specs/2026-11-policy-core.md`; gated `mypy` and preferred `.venv/bin/` in `python-verify.sh`; expanded example-hook and `tsc` bounded-output (`<= 35` lines) tests; added Yarn adaptation notes in `pnpm-audit.sh` & `INSTALL.md`; added `core.hooksPath` check, relative `git -C` composition, multi-slash `rm`, `checkout`/`restore` pathspecs, `CDPATH= cd --`, `node_modules/.bin/vitest`, and `.claude/hooks/` scope note.
 
-### Scoped re-review of fix diff
-(Pending.)
+### Scoped re-review of `4e19474` (`38ef59f2`, fresh read-only context on `74397ad..4e19474`)
+Confirmed B1, B5, and B6 resolved; reported 5 BLOCKING, 4 IMPORTANT, and 4 NIT findings (paused per Playbook 1.4 rule 5; user approved fixing all 13 findings):
+- **BLOCKING #1** (`Q`/`U` gating broke quoted Git options like `git "-C" . push --force` and `git commit "-m" "-n"`): replaced `Q`/`U` with constant `T` token prefix + `\u001f` delimiter so empty args stay preserved without breaking quoted options.
+- **BLOCKING #2** (`commit -S`/`-u`/`--untracked-files` and `branch -m`/`-c`/`-C` flag misclassifications): separated mandatory-arg short options (`mFCct`, `u`) from optional-attached short options (`uS`), removed `--untracked-files` from shift list, updated `branch` danger chars to `dDfMC`, and replaced invalid `git branch -mdev` test.
+- **BLOCKING #3** (unquoted `&` in `2>&1`/`&>`/`<&` splitting segments mid-command): tokenizer keeps `&` inside redirections when preceded by `>`/`<` or followed by `>`, and skips redirection tokens in `git`/`rm` parsers.
+- **BLOCKING #4** (`\<newline>` line continuation emitting `"U "`): elided `\<newline>` completely per POSIX shell semantics.
+- **BLOCKING #5** (unguarded `awk` in `guard_scan_short_cluster`): replaced with pure POSIX `${gsc_rest%"${gsc_rest#?}"}` (zero `awk` dependency, zero forks, no `dash` UTF-8 mismatch).
+- **IMPORTANT #1–#4**: added `--config-env` `core.hooksPath` check, brace-group `{`/`}` and subshell `(` / `)` handling, long wrapper flags (`--user`, `--unset`, `--max-args`, `-a`), ANSI-C `$'...'` quote escaping, multi-slash `checkout`/`restore` pathspecs, `checkout -B`, and `tag -f`.
+- **NIT #1–#4**: added `[mypy]` in `setup.cfg` check to `python-verify.sh`, passed `BASE_SHA` via `env:` in `.github/workflows/hook-tests.yml`, checked all `<script>` blocks in `test_documents.py`, and tightened `python-verify` and `pnpm-audit` test assertions.
 
 ## Remaining verification gaps
 
@@ -88,6 +100,6 @@ Found 6 BLOCKING, 9 IMPORTANT, 7 NIT. All 22 findings fixed:
 
 ## Resuming From Here
 
-- Last verified state: all 81 hook tests (`sh` and `bash`) and 54 Python document/install contracts pass; `git diff --check main...HEAD` clean; awaiting scoped independent re-review of the BLOCKING fix commit.
-- Open decisions: none (awaiting re-review and user confirmation before any push or PR).
-- Next action: commit review fixes, run scoped re-review on the fix diff, update Review section, and report final results to the user.
+- Last verified state: all 87 hook tests (`sh` and `bash`) and 54 Python document/install contracts pass; `sh -n` clean on all 10 hook scripts; `git diff --check main...HEAD` clean; all findings from both independent review passes resolved; `docs/review-report.html` preserved untracked outside commits.
+- Open decisions: confirm whether to run optional `INSTALL.md` dry runs / browser visual check or push `feat/playbook-v2-refinements` and open a PR (where CI will also exercise `dash` and macOS BSD tools).
+- Next action: await user go-ahead to push `feat/playbook-v2-refinements` and open a PR (or run additional checks).

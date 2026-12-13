@@ -39,9 +39,11 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
       - name: Check whitespace hygiene
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            git diff --check "${{ github.event.pull_request.base.sha }}...HEAD"
+          if [ -n "$BASE_SHA" ]; then
+            git diff --check "$BASE_SHA...HEAD"
           else
             git diff --check 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD
           fi

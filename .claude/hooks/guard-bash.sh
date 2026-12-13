@@ -1,6 +1,7 @@
 #!/bin/sh
 # PreToolUse (Bash) guard: best-effort protection against common destructive
 # commands, check bypasses, and direct commits to main/master.
+# Requires only POSIX sh, jq, and grep (no awk).
 # Harness permissions and OS sandboxing remain the security boundary.
 
 block() {
@@ -33,76 +34,106 @@ matches_cs() {
 
 # Validate the payload strictly (single JSON object, non-empty string, no NUL)
 # and tokenize it into shell command segments separated by unquoted operators
-# (;, &&, ||, |, &, newline) while honoring unquoted # comments.
+# (;, &&, ||, |, &, newline, (, )) while honoring # comments, \ line
+# continuations, $'...' ANSI-C quotes, and redirections (2>&1, &>, <&).
 #
 # Output format:
-#   Line 1: "__OK__" (distinguishes comment-only valid input from invalid JSON)
-#   Lines 2+: "<piped>\037<tok1>\037<tok2>..." where <piped> is 1 if piped via
-#   single "|" into a downstream command (else 0), and each token starts with
-#   "Q" (contained quotes) or "U" (unquoted) so POSIX IFS never collapses or
-#   drops empty quoted arguments such as -m "" or -C "".
+#   Line 1: "__OK__" (distinguishes valid comment-only input from invalid JSON)
+#   Lines 2+: "<piped>\037T<tok1>\037T<tok2>..." where <piped> is 1 if piped via
+#   single "|" into a downstream command (else 0), and every token has a
+#   constant "T" prefix so POSIX IFS never drops empty quoted arguments like "".
 guard_parsed=$(jq -ers '
   if length == 1 then .[0].tool_input.command else null end
   | select(type == "string" and test("[^[:space:]]") and (contains("\u0000") | not))
-  | explode
-  | reduce .[] as $c (
-      {segs: [], toks: [], cur: "", has: false, quoted: false,
-       sq: false, dq: false, esc: false, cmt: false, pipe_pend: false};
-      if .cmt then
-        if $c == 10 then
-          .cmt = false
-          | (if .has then .toks += [(if .quoted then "Q" else "U" end) + .cur] else . end)
-          | .cur = "" | .has = false | .quoted = false
-          | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
-          | .toks = []
-        else .
-        end
-      elif .esc then
-        .cur += (if $c == 10 then " " else ([$c] | implode) end)
-        | .has = true | .esc = false | .pipe_pend = false
-      elif .sq then
-        if $c == 39 then .sq = false
-        else .cur += (if $c == 10 then " " else ([$c] | implode) end) | .has = true
-        end
-      elif .dq then
-        if $c == 34 then .dq = false
-        elif $c == 92 then .esc = true
-        else .cur += (if $c == 10 then " " else ([$c] | implode) end) | .has = true
-        end
-      else
-        if .pipe_pend and $c == 124 then
-          # Second "|" makes "||" (logical OR), not a pipe.
-          .segs[-1].piped = 0 | .pipe_pend = false
-        elif $c == 124 then
-          (if .has then .toks += [(if .quoted then "Q" else "U" end) + .cur] else . end)
-          | .cur = "" | .has = false | .quoted = false
-          | (if (.toks | length) > 0 then .segs += [{piped: 1, toks: .toks}] | .pipe_pend = true else .pipe_pend = false end)
-          | .toks = []
+  | explode as $a
+  | ($a | length) as $n
+  | reduce range(0; $n) as $i (
+      {segs: [], toks: [], cur: "", has: false,
+       sq: false, sq_ansi: false, dq: false, esc: false,
+       cmt: false, pipe_pend: false, enter_ansi: false};
+      ($a[$i]) as $c
+      | (if ($i + 1) < $n then $a[$i + 1] else -1 end) as $next
+      | if .enter_ansi then
+          .enter_ansi = false | .sq_ansi = true | .has = true
+        elif .cmt then
+          if $c == 10 then
+            .cmt = false
+            | (if .has then .toks += ["T" + .cur] else . end)
+            | .cur = "" | .has = false
+            | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
+            | .toks = []
+          else .
+          end
+        elif .esc then
+          if .sq_ansi then
+            .cur += (if $c == 10 then " " else ([$c] | implode) end)
+            | .has = true | .esc = false
+          elif $c == 10 then
+            # POSIX shell elides backslash-newline completely.
+            .esc = false
+          else
+            .cur += ([$c] | implode) | .has = true | .esc = false | .pipe_pend = false
+          end
+        elif .sq_ansi then
+          if $c == 92 then .esc = true
+          elif $c == 39 then .sq_ansi = false
+          else .cur += (if $c == 10 then " " else ([$c] | implode) end) | .has = true
+          end
+        elif .sq then
+          if $c == 39 then .sq = false
+          else .cur += (if $c == 10 then " " else ([$c] | implode) end) | .has = true
+          end
+        elif .dq then
+          if $c == 34 then .dq = false
+          elif $c == 92 then .esc = true
+          else .cur += (if $c == 10 then " " else ([$c] | implode) end) | .has = true
+          end
         else
-          .pipe_pend = false
-          | if $c == 35 and (.has | not) then
-              .cmt = true
-            elif $c == 92 then
-              .esc = true
-            elif $c == 39 then
-              .sq = true | .has = true | .quoted = true
-            elif $c == 34 then
-              .dq = true | .has = true | .quoted = true
-            elif ($c == 59 or $c == 38 or $c == 10) then
-              (if .has then .toks += [(if .quoted then "Q" else "U" end) + .cur] else . end)
-              | .cur = "" | .has = false | .quoted = false
-              | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
-              | .toks = []
-            elif ($c == 32 or $c == 9 or $c == 13) then
-              (if .has then .toks += [(if .quoted then "Q" else "U" end) + .cur] else . end)
-              | .cur = "" | .has = false | .quoted = false
-            else
-              .cur += ([$c] | implode) | .has = true
-            end
+          if .pipe_pend and $c == 124 then
+            # Second "|" makes "||" (logical OR), not a pipe.
+            .segs[-1].piped = 0 | .pipe_pend = false
+          elif $c == 124 then
+            (if .has then .toks += ["T" + .cur] else . end)
+            | .cur = "" | .has = false
+            | (if (.toks | length) > 0 then .segs += [{piped: 1, toks: .toks}] | .pipe_pend = true else .pipe_pend = false end)
+            | .toks = []
+          else
+            .pipe_pend = false
+            | if $c == 35 and (.has | not) then
+                .cmt = true
+              elif $c == 36 and $next == 39 then
+                .enter_ansi = true
+              elif $c == 92 then
+                .esc = true
+              elif $c == 39 then
+                .sq = true | .has = true
+              elif $c == 34 then
+                .dq = true | .has = true
+              elif $c == 38 then
+                # Keep & inside redirections (2>&1, >&2, <&0, &>, &>>).
+                if (.cur | endswith(">") or endswith("<")) or $next == 62 then
+                  .cur += "&" | .has = true
+                else
+                  (if .has then .toks += ["T" + .cur] else . end)
+                  | .cur = "" | .has = false
+                  | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
+                  | .toks = []
+                end
+              elif ($c == 59 or $c == 10 or $c == 40 or $c == 41) then
+                (if .has then .toks += ["T" + .cur] else . end)
+                | .cur = "" | .has = false
+                | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
+                | .toks = []
+              elif ($c == 32 or $c == 9 or $c == 13) then
+                (if .has then .toks += ["T" + .cur] else . end)
+                | .cur = "" | .has = false
+              else
+                .cur += ([$c] | implode) | .has = true
+              end
+          end
         end
-      end
     )
-  | (if .has then .toks += [(if .quoted then "Q" else "U" end) + .cur] else . end)
+  | (if .has then .toks += ["T" + .cur] else . end)
   | (if (.toks | length) > 0 then .segs += [{piped: 0, toks: .toks}] else . end)
   | "__OK__",
     (.segs[] | ([(.piped | tostring)] + (.toks | map(gsub("[\u001f\r\n]+"; " ")))) | join("\u001f"))
@@ -138,29 +169,36 @@ guard_compose_repo() {
   esac
 }
 
-# Inspect a short-option cluster (without leading "-") char-by-char.
-# Args: <cluster> <quoted_flag:Q|U> <danger_chars> <arg_taking_chars>
-# Returns 0 if a danger flag is found, 2 if the last char takes a separate
-# next argument, 1 otherwise.
+# Pure POSIX short-option cluster scanner (no awk, no forks).
+# Args: <cluster> <danger_chars> <mandatory_arg_chars> <optional_attached_chars>
+# Returns:
+#   0 if a danger flag is found
+#   2 if a mandatory-arg flag ends the cluster (caller must shift next arg)
+#   1 otherwise (safe, or attached/optional value ends the cluster)
 guard_scan_short_cluster() {
   gsc_rest="$1"
-  gsc_q="$2"
-  gsc_danger="$3"
-  gsc_takes="$4"
+  gsc_danger="$2"
+  gsc_mandatory="$3"
+  gsc_optional="$4"
   while [ -n "$gsc_rest" ]; do
-    gsc_ch=$(printf '%s' "$gsc_rest" | awk '{print substr($0, 1, 1)}')
+    gsc_ch="${gsc_rest%"${gsc_rest#?}"}"
     gsc_rest="${gsc_rest#?}"
     case "$gsc_danger" in
       *"$gsc_ch"*) return 0 ;;
     esac
-    case "$gsc_takes" in
+    case "$gsc_mandatory" in
       *"$gsc_ch"*)
-        # If value is already attached (non-empty rest or quoted empty suffix
-        # like -m""), stop scanning without consuming the next argument.
-        if [ -n "$gsc_rest" ] || [ "$gsc_q" = "Q" ]; then
+        if [ -n "$gsc_rest" ]; then
           return 1
         fi
         return 2
+        ;;
+    esac
+    case "$gsc_optional" in
+      *"$gsc_ch"*)
+        # Optional-attached option (e.g. git commit -S[<key>], -u[<mode>]):
+        # remaining chars belong to its value; never consumes next argv token.
+        return 1
         ;;
     esac
   done
@@ -173,11 +211,12 @@ guard_check_git() {
   guard_hooks_override=0
 
   while [ $# -gt 0 ]; do
-    guard_q="${1%"${1#?}"}"
     guard_val="${1#?}"
     case "$guard_val" in
+      *'>'*|*'<'*)
+        ;;
       -C)
-        if [ "$guard_q" = "U" ] && [ $# -gt 1 ]; then
+        if [ $# -gt 1 ]; then
           shift
           guard_compose_repo "${1#?}"
         fi
@@ -186,7 +225,7 @@ guard_check_git() {
         guard_compose_repo "${guard_val#-C}"
         ;;
       -c)
-        if [ "$guard_q" = "U" ] && [ $# -gt 1 ]; then
+        if [ $# -gt 1 ]; then
           shift
           if matches "${1#?}" '^core\.hookspath='; then
             guard_hooks_override=1
@@ -198,10 +237,23 @@ guard_check_git() {
           guard_hooks_override=1
         fi
         ;;
-      --git-dir=*|--work-tree=*|--namespace=*|--super-prefix=*|--config-env=*)
+      --config-env)
+        if [ $# -gt 1 ]; then
+          shift
+          if matches "${1#?}" '^core\.hookspath='; then
+            guard_hooks_override=1
+          fi
+        fi
+        ;;
+      --config-env=*)
+        if matches "${guard_val#--config-env=}" '^core\.hookspath='; then
+          guard_hooks_override=1
+        fi
+        ;;
+      --git-dir=*|--work-tree=*|--namespace=*|--super-prefix=*)
         ;;
       -*)
-        if [ "$guard_q" = "U" ] && guard_is_git_opt_with_arg "$guard_val"; then
+        if guard_is_git_opt_with_arg "$guard_val"; then
           [ $# -gt 1 ] && shift
         fi
         ;;
@@ -219,7 +271,6 @@ guard_check_git() {
     push)
       [ "$guard_hooks_override" -eq 1 ] && block 'Overriding core.hooksPath on git push is prohibited.'
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         if [ "$guard_end_opts" -eq 0 ]; then
           case "$guard_val" in
@@ -232,7 +283,7 @@ guard_check_git() {
               block 'Destructive git push or hook bypass.'
               ;;
             --push-option|--receive-pack|--exec|--repo)
-              [ "$guard_q" = "U" ] && [ $# -gt 1 ] && shift
+              [ $# -gt 1 ] && shift
               shift
               continue
               ;;
@@ -241,7 +292,7 @@ guard_check_git() {
               continue
               ;;
             -?*)
-              guard_scan_short_cluster "${guard_val#-}" "$guard_q" "fd" "o"
+              guard_scan_short_cluster "${guard_val#-}" "fd" "o" ""
               case $? in
                 0) block 'Destructive git push.' ;;
                 2) [ $# -gt 1 ] && shift ;;
@@ -259,7 +310,6 @@ guard_check_git() {
       ;;
     branch)
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         if [ "$guard_end_opts" -eq 0 ]; then
           case "$guard_val" in
@@ -271,15 +321,20 @@ guard_check_git() {
             --delete|--force)
               block 'Destructive git branch operation.'
               ;;
+            --set-upstream-to|--sort|--format|--contains|--no-contains|--merged|--no-merged|--points-at)
+              [ $# -gt 1 ] && shift
+              shift
+              continue
+              ;;
             --*)
               shift
               continue
               ;;
             -?*)
-              guard_scan_short_cluster "${guard_val#-}" "$guard_q" "dDfM" "mcCu"
+              guard_scan_short_cluster "${guard_val#-}" "dDfMC" "u" ""
               case $? in
                 0) block 'Destructive git branch operation.' ;;
-                2) ;;
+                2) [ $# -gt 1 ] && shift ;;
               esac
               shift
               continue
@@ -291,7 +346,6 @@ guard_check_git() {
       ;;
     tag)
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         if [ "$guard_end_opts" -eq 0 ]; then
           case "$guard_val" in
@@ -300,11 +354,11 @@ guard_check_git() {
               shift
               continue
               ;;
-            --delete)
-              block 'Destructive git tag deletion.'
+            --delete|--force)
+              block 'Destructive git tag operation.'
               ;;
             --message|--file|--local-user|--cleanup|--points-at|--merged|--no-merged|--contains|--no-contains|--sort|--format)
-              [ "$guard_q" = "U" ] && [ $# -gt 1 ] && shift
+              [ $# -gt 1 ] && shift
               shift
               continue
               ;;
@@ -313,9 +367,9 @@ guard_check_git() {
               continue
               ;;
             -?*)
-              guard_scan_short_cluster "${guard_val#-}" "$guard_q" "d" "mFu"
+              guard_scan_short_cluster "${guard_val#-}" "df" "mFu" ""
               case $? in
-                0) block 'Destructive git tag deletion.' ;;
+                0) block 'Destructive git tag operation.' ;;
                 2) [ $# -gt 1 ] && shift ;;
               esac
               shift
@@ -338,17 +392,16 @@ guard_check_git() {
       ;;
     clean)
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         case "$guard_val" in
           --) break ;;
           --force) block 'Destructive git clean.' ;;
           --exclude)
-            [ "$guard_q" = "U" ] && [ $# -gt 1 ] && shift
+            [ $# -gt 1 ] && shift
             ;;
           --*) ;;
           -?*)
-            guard_scan_short_cluster "${guard_val#-}" "$guard_q" "f" "e"
+            guard_scan_short_cluster "${guard_val#-}" "f" "e" ""
             case $? in
               0) block 'Destructive git clean.' ;;
               2) [ $# -gt 1 ] && shift ;;
@@ -360,7 +413,6 @@ guard_check_git() {
       ;;
     checkout)
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         if [ "$guard_end_opts" -eq 0 ]; then
           case "$guard_val" in
@@ -372,8 +424,8 @@ guard_check_git() {
             --force)
               block 'Destructive git checkout --force.'
               ;;
-            -b|-B|--orphan|--conflict|--pathspec-from-file)
-              [ "$guard_q" = "U" ] && [ $# -gt 1 ] && shift
+            -b|--orphan|--conflict|--pathspec-from-file)
+              [ $# -gt 1 ] && shift
               shift
               continue
               ;;
@@ -382,9 +434,9 @@ guard_check_git() {
               continue
               ;;
             -?*)
-              guard_scan_short_cluster "${guard_val#-}" "$guard_q" "f" "bB"
+              guard_scan_short_cluster "${guard_val#-}" "fB" "b" ""
               case $? in
-                0) block 'Destructive git checkout -f.' ;;
+                0) block 'Destructive git checkout -f/-B.' ;;
                 2) [ $# -gt 1 ] && shift ;;
               esac
               shift
@@ -392,9 +444,9 @@ guard_check_git() {
               ;;
           esac
         fi
-        case "$guard_val" in
-          .|./|:/) block 'Destructive git checkout of working tree.' ;;
-        esac
+        if matches "$guard_val" '^(\./*|:/*)$'; then
+          block 'Destructive git checkout of working tree.'
+        fi
         shift
       done
       ;;
@@ -432,9 +484,9 @@ guard_check_git() {
               ;;
           esac
         fi
-        case "$guard_val" in
-          .|./|:/) guard_has_dot=1 ;;
-        esac
+        if matches "$guard_val" '^(\./*|:/*)$'; then
+          guard_has_dot=1
+        fi
         shift
       done
       if [ "$guard_has_dot" -eq 1 ] && { [ "$guard_staged_only" -eq 0 ] || [ "$guard_worktree" -eq 1 ]; }; then
@@ -444,7 +496,6 @@ guard_check_git() {
     commit)
       [ "$guard_hooks_override" -eq 1 ] && block 'Overriding core.hooksPath on git commit is prohibited.'
       while [ $# -gt 0 ]; do
-        guard_q="${1%"${1#?}"}"
         guard_val="${1#?}"
         if [ "$guard_end_opts" -eq 0 ]; then
           case "$guard_val" in
@@ -456,8 +507,8 @@ guard_check_git() {
             --no-verify)
               block 'Bypassing commit hooks with --no-verify is prohibited.'
               ;;
-            --message|--file|--reedit-message|--reuse-message|--fixup|--squash|--author|--date|--template|--cleanup|--untracked-files|--trailer)
-              [ "$guard_q" = "U" ] && [ $# -gt 1 ] && shift
+            --message|--file|--reedit-message|--reuse-message|--fixup|--squash|--author|--date|--template|--cleanup|--trailer)
+              [ $# -gt 1 ] && shift
               shift
               continue
               ;;
@@ -466,7 +517,7 @@ guard_check_git() {
               continue
               ;;
             -?*)
-              guard_scan_short_cluster "${guard_val#-}" "$guard_q" "n" "mFCctuS"
+              guard_scan_short_cluster "${guard_val#-}" "n" "mFCct" "uS"
               case $? in
                 0) block 'Bypassing commit hooks with -n/--no-verify is prohibited.' ;;
                 2) [ $# -gt 1 ] && shift ;;
@@ -496,6 +547,12 @@ guard_check_rm() {
   guard_end_opts=0
   while [ $# -gt 0 ]; do
     guard_val="${1#?}"
+    case "$guard_val" in
+      *'>'*|*'<'*)
+        shift
+        continue
+        ;;
+    esac
     if [ "$guard_end_opts" -eq 0 ]; then
       case "$guard_val" in
         --)
@@ -535,13 +592,16 @@ guard_check_segment() {
   guard_piped="$1"
   shift
 
-  # Strip leading shell control keywords, KEY=VALUE env assignments, and
-  # wrapper commands along with their leading flags.
+  # Strip leading shell control keywords, brace-group delimiters, KEY=VALUE
+  # environment assignments, redirections, and common wrappers with their flags.
   while [ $# -gt 0 ]; do
-    guard_q="${1%"${1#?}"}"
     guard_val="${1#?}"
     case "$guard_val" in
-      if|then|elif|else|do|while|until|'!')
+      if|then|elif|else|do|while|until|'!'|'{'|'}')
+        shift
+        continue
+        ;;
+      *'>'*|*'<'*)
         shift
         continue
         ;;
@@ -557,7 +617,8 @@ guard_check_segment() {
           guard_w="${1#?}"
           case "$guard_w" in
             --) shift; break ;;
-            -u|-g|-C|-p|-r|-t|-h|-U|-T) shift; [ $# -gt 0 ] && shift ;;
+            -u|-g|-C|-p|-r|-t|-h|-U|-T|--user|--group|--host|--prompt|--role|--type|--chroot|--chdir|--other-user|--close-from)
+              shift; [ $# -gt 0 ] && shift ;;
             -*) shift ;;
             *) break ;;
           esac
@@ -570,7 +631,8 @@ guard_check_segment() {
           guard_w="${1#?}"
           case "$guard_w" in
             --) shift; break ;;
-            -u|-C|-S) shift; [ $# -gt 0 ] && shift ;;
+            -u|-C|-S|--unset|--chdir|--split-string|--block-signal|--default-signal|--ignore-signal)
+              shift; [ $# -gt 0 ] && shift ;;
             -*) shift ;;
             *=*)
               if matches_cs "$guard_w" '^[A-Za-z_][A-Za-z0-9_]*='; then
@@ -584,7 +646,19 @@ guard_check_segment() {
         done
         continue
         ;;
-      command|nohup|time|exec)
+      exec)
+        shift
+        while [ $# -gt 0 ]; do
+          case "${1#?}" in
+            --) shift; break ;;
+            -a) shift; [ $# -gt 0 ] && shift ;;
+            -*) shift ;;
+            *) break ;;
+          esac
+        done
+        continue
+        ;;
+      command|nohup|time)
         shift
         while [ $# -gt 0 ]; do
           case "${1#?}" in
@@ -600,7 +674,7 @@ guard_check_segment() {
         while [ $# -gt 0 ]; do
           case "${1#?}" in
             --) shift; break ;;
-            -n) shift; [ $# -gt 0 ] && shift ;;
+            -n|--adjustment) shift; [ $# -gt 0 ] && shift ;;
             -*) shift ;;
             *) break ;;
           esac
@@ -612,7 +686,8 @@ guard_check_segment() {
         while [ $# -gt 0 ]; do
           case "${1#?}" in
             --) shift; break ;;
-            -I|-L|-n|-P|-d|-E|-s) shift; [ $# -gt 0 ] && shift ;;
+            -a|-I|-L|-n|-P|-d|-E|-s|--arg-file|--max-args|--max-lines|--max-procs|--delimiter|--eof|--replace|--max-chars)
+              shift; [ $# -gt 0 ] && shift ;;
             -*) shift ;;
             *) break ;;
           esac

@@ -40,7 +40,7 @@ fi
 
 mypy_bin=$(pick_tool mypy)
 if [ -n "$mypy_bin" ]; then
-  if [ -f mypy.ini ] || [ -f .mypy.ini ] || grep -q '\[tool\.mypy\]' pyproject.toml 2>/dev/null; then
+  if [ -f mypy.ini ] || [ -f .mypy.ini ] || grep -q '\[tool\.mypy\]' pyproject.toml 2>/dev/null || grep -q '\[mypy\]' setup.cfg 2>/dev/null; then
     out=$("$mypy_bin" . 2>&1) || fail 'mypy failed.' "$out"
   fi
 fi

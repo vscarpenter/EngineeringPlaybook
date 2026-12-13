@@ -594,10 +594,132 @@ should_not_bypass_git_guards_with_empty_quoted_arguments() {
   for command in \
     'git commit --allow-empty-message -m "" --no-verify' \
     'git commit -m "" --no-verify' \
-    'git commit -m"" --no-verify' \
+    'git commit -m "" -n' \
     'git -C "" push --force origin main'; do
     run_hook "$PRE" "$(ran "$command")"
     [ "$STATUS" -eq 2 ] || problem "guard bypassed with empty quoted arg [$command]"
+    expect_err "Blocked"
+  done
+}
+
+should_handle_quoted_git_options_without_bypass_or_false_positives() {
+  new_project
+  for command in \
+    'git "-C" . push --force origin main' \
+    'git "-C" /tmp reset --hard HEAD~1' \
+    'git "-c" core.hooksPath=/dev/null commit -m wip' \
+    'git "-c" user.name=foo push --force origin main' \
+    'git "--git-dir" .git push --force origin main' \
+    'git "--work-tree" . push --force origin main'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard bypassed via quoted git option [$command]"
+    expect_err "Blocked"
+  done
+  for command in \
+    'git commit "-m" "-n"' \
+    'git commit "--message" "-n"' \
+    'git tag -a v1 "-m" "-d"' \
+    'git push "--push-option" "+foo" origin main'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 0 ] || problem "guard falsely blocked quoted git option [$command]"
+  done
+}
+
+should_not_treat_optional_arg_or_boolean_git_flags_as_consuming_next_arg() {
+  new_project
+  for command in \
+    'git commit -S -n -m wip' \
+    'git commit -S --no-verify -m wip' \
+    'git commit -aS -n -m wip' \
+    'git commit -u -n -m wip' \
+    'git commit -u --no-verify -m wip' \
+    'git commit --untracked-files --no-verify -m wip' \
+    'git branch -mf old new' \
+    'git branch -cf old new' \
+    'git branch -C old new'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard bypassed via optional-arg/boolean flag [$command]"
+    expect_err "Blocked"
+  done
+  for command in \
+    'git commit -Skeyn123 -m "fix"' \
+    'git branch -m old new' \
+    'git branch -c old new' \
+    'git branch -u origin/main'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 0 ] || problem "guard falsely blocked valid flag [$command]"
+  done
+}
+
+should_not_split_segments_on_redirection_ampersands() {
+  new_project
+  for command in \
+    'echo "DROP TABLE users;" 2>&1 | psql mydb' \
+    'git push 2>&1 --force origin main' \
+    'git commit >/dev/null 2>&1 --no-verify -m wip' \
+    'git reset >/dev/null 2>&1 --hard HEAD~1' \
+    'rm 2>&1 -rf /' \
+    'rm -rf 2>&1 /' \
+    'git push &>/dev/null --force origin main'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard bypassed via redirection ampersand [$command]"
+    expect_err "Blocked"
+  done
+}
+
+should_elide_backslash_newline_continuations() {
+  new_project
+  for command in \
+    $'git \\\n  push --force origin main' \
+    $'git \\\n  commit --no-verify -m wip' \
+    $'git \\\n  reset --hard HEAD~1' \
+    $'sudo \\\n  rm -rf /' \
+    $'\\\nrm -rf /' \
+    $'g\\\nit push --force origin main'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard bypassed via line continuation [$command]"
+    expect_err "Blocked"
+  done
+}
+
+should_work_without_awk_on_path() {
+  new_project
+  rm -f "$BIN/awk"
+  for command in \
+    'git commit -m "fix typo"' \
+    'git tag -a v1 -m "release"' \
+    'git clean -n' \
+    'git branch -v'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 0 ] || problem "guard failed without awk on [$command]"
+  done
+  run_hook "$PRE" "$(ran 'git push -f origin main')"
+  expect_status 2
+  expect_err "Blocked"
+}
+
+should_block_config_env_groups_subshells_long_wrappers_ansi_c_and_force_tags() {
+  new_project
+  for command in \
+    'EV=/dev/null git --config-env=core.hooksPath=EV commit -m wip' \
+    'EV=/dev/null git --config-env core.hooksPath=EV commit -m wip' \
+    '{ rm -rf /; }' \
+    '{ git push --force origin main; }' \
+    '(rm -rf /)' \
+    '(git push --force origin main)' \
+    'sudo --user root rm -rf /' \
+    'env --unset PATH rm -rf /' \
+    'xargs --max-args 1 rm -rf /' \
+    'xargs -a file rm -rf /' \
+    'exec -a foo rm -rf /' \
+    $'echo $\'don\\\'t\'\nrm -rf /' \
+    $'echo $\'it\\\'s ok\' && git push --force origin main' \
+    'git checkout .//' \
+    'git restore .//' \
+    'git checkout -B main' \
+    'git tag -f v1'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard allowed [$command]"
     expect_err "Blocked"
   done
 }
@@ -631,7 +753,7 @@ should_allow_valid_git_commands_with_attached_option_values_and_double_dash() {
     'git tag -a v1 -m"updated"' \
     'git tag -a v1 -m "-d"' \
     'git push -ofoo origin main' \
-    'git branch -mdev' \
+    'git branch -u origin/main' \
     'git commit -m "fix" -- -n'; do
     run_hook "$PRE" "$(ran "$command")"
     [ "$STATUS" -eq 0 ] || problem "guard falsely blocked valid git command [$command]"
@@ -1055,9 +1177,20 @@ should_run_python_verify_example_hook_on_pytest_and_ruff() {
   expect_status 2
   expect_err "venv-pytest-failure"
 
+  # Also honor [mypy] in setup.cfg when pyproject.toml has no [tool.mypy].
+  rm -f "$PROJ/.venv/bin/pytest" "$PROJ/pyproject.toml"
+  printf '[mypy]\nstrict = True\n' >"$PROJ/setup.cfg"
+  stub "$BIN/pytest" 0
+  stub "$BIN/mypy" 1 "setup-cfg-mypy-error"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 2
+  expect_err "setup-cfg-mypy-error"
+
   run_hook ". \"$script\"" '{"stop_hook_active": true}'
   expect_status 0
   rm "$BIN/jq"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
   run_hook ". \"$script\"" '{"stop_hook_active": true}'
   expect_status 0
 }
@@ -1121,10 +1254,13 @@ should_run_pnpm_audit_example_hook_only_on_pnpm_manifests() {
   expect_status 0
   expect_no_calls
   echo 'lockfileVersion: 9.0' >"$PROJ/pnpm-lock.yaml"
-  mkdir -p "$PROJ/node_modules/pkg"
+  mkdir -p "$PROJ/node_modules/pkg" "$SANDBOX/elsewhere"
   echo '{}' >"$PROJ/node_modules/pkg/package.json"
+  echo '{}' >"$SANDBOX/elsewhere/package.json"
   run_hook ". \"$script\"" "$(wrote "$PROJ/src/a.js")"
+  expect_status 0
   run_hook ". \"$script\"" "$(wrote "$PROJ/node_modules/pkg/package.json")"
+  expect_status 0
   run_hook ". \"$script\"" "$(wrote "$PROJ/../elsewhere/package.json")"
   expect_status 0
   expect_no_calls

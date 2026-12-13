@@ -448,9 +448,11 @@ class DocumentContracts(unittest.TestCase):
         self.assertEqual(checker.errors, [])
         self.assertEqual(checker.stack, [])
         if 'data-theme="dark"' in page:
-            script_match = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
-            self.assertIsNotNone(script_match)
-            self.assertIn("data-theme", script_match.group(1), "Dead data-theme CSS with no JS controller")
+            scripts = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
+            self.assertGreaterEqual(len(scripts), 1)
+            combined_js = "\n".join(scripts)
+            self.assertIn("data-theme", combined_js, "Dead data-theme CSS with no JS controller")
+            self.assertIn("themeBtn.hidden = false", combined_js, "Theme toggle controller must unhide button")
             btn = re.search(r'<button\b[^>]*id="theme-toggle"[^>]*>', page)
             self.assertIsNotNone(btn)
             self.assertIn("hidden", btn.group(0), "Theme toggle should stay hidden without JS")
@@ -553,7 +555,9 @@ class DocumentContracts(unittest.TestCase):
         wf = read(ROOT / ".github/workflows/hook-tests.yml")
         self.assertIn("git diff --check", wf)
         self.assertNotRegex(wf, re.compile(r"^\s*run:\s*git diff --check\s*$", re.MULTILINE))
-        self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904|base\.sha")
+        self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+        self.assertIn("BASE_SHA:", wf)
+        self.assertNotIn('git diff --check "${{', wf)
 
 
 if __name__ == "__main__":
