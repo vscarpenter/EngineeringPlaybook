@@ -18,24 +18,25 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - [x] Create `.claude/rules/explainer.md`; prune `tasks/lessons.md` under 25 lines / 400 words.
 - [x] Archive sanitized `tasks/policy-core/spec.md` to `docs/specs/2026-11-policy-core.md` and delete closed `tasks/policy-core/` and `tasks/unattended-and-pasted-text/`.
 - [x] Fix `README.md` rows 16 & 21, `docs/explainer.html` theme toggle/links/spine, and `.gitignore` (`.blume/`).
-- [x] Run green verification and commit Phase 1.
+- [x] Run green verification and commit Phase 1 (`fa3a12a`).
 
 ### Phase 2: Reference reachability, policy reconciliation, and modular hooks
 - [x] Write failing tests first (red run) for extracted `.claude/hooks/*.sh`, bounded `Stop` diagnostics, `PreToolUse` quote/segment parsing & new guards, and updated core/router contracts.
 - [x] Extract `.claude/hooks/{guard-bash,format-biome,audit-npm,session-start,stop-verify}.sh` and update `.claude/settings.json`.
 - [x] Update `AGENTS.md` (< 1,050 words), `SKILL.md` (add 1.1/1.5/1.7/1.8), `engineering-playbook.md` (trim Part 2 basics, add 1.4/1.6 worktree/live-probe rules, modernize Part 7, extract Appendices A & B), and create `CHANGELOG.md`.
-- [x] Run green verification + hook mutation checks and commit Phase 2.
+- [x] Run green verification + hook mutation checks and commit Phase 2 (`13726f3`).
 
 ### Phase 3: Turnkey companions, multi-stack examples, install/CI polish
-- [x] Write failing tests first (red run) for companion subagent/skills, `examples/hooks/*.sh`, and `tests/test_install.py` fixture tests.
+- [x] Write failing tests first (red run) for companion subagent/skills, `examples/hooks/*.sh`, and `tests/test_install.py` contracts.
 - [x] Create `.claude/agents/code-reviewer.md`, `.claude/skills/qspec/SKILL.md`, `.claude/skills/qcheck/SKILL.md`.
 - [x] Create `examples/{project-section,spec,todo,adr}.md` and `examples/hooks/{python-verify,go-verify,rust-verify,pnpm-audit,secret-scan}.sh`.
 - [x] Update `INSTALL.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/explainer.html`, `.github/workflows/hook-tests.yml`, and create `.github/workflows/pages.yml`.
-- [x] Run full verification suites + `git diff --check` and commit Phase 3.
+- [x] Run full verification suites + `git diff --check` and commit Phase 3 (`74397ad`).
 
-### Phase 4: Independent review and handoff
-- [ ] Run fresh-context read-only review (`research` subagent) against the user's request, `spec.md`, full diff, and verification evidence.
-- [ ] Resolve or decline (with evidence) every finding, re-run full suites, record Review and Resuming From Here below, and present summary (no push/PR without confirmation).
+### Phase 4: Independent review, fixes, and re-review
+- [x] Run fresh-context read-only review (`research` subagent) against the user's request, `spec.md`, full diff (`main...HEAD`), and verification evidence.
+- [x] Fix all 6 BLOCKING, 9 IMPORTANT, and 7 NIT findings with red/green regression tests and commit fix diff.
+- [ ] Run scoped independent re-review of the BLOCKING fix diff (Playbook 1.4) and record final result.
 
 ## Red and green evidence
 
@@ -58,12 +59,35 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 76 passed, 0 failed each.
 - Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 53 tests, OK. `jq empty .claude/settings.json` exit 0; zero em/en dashes; `git diff --check` clean.
 
+### Phase 4 (Review Fixes)
+- Red (`bash tests/test_hooks.sh`): 71 passed, 10 failed (apostrophe comments, empty quoted args, piped SQL / shell keywords / wrapped commands, attached Git option values, `core.hooksPath` / multi-slash `rm` / pathspec wipes, Stop citations, `python-verify.sh` `mypy` gating + `.venv/bin/`, `secret-scan.sh` `--redact`).
+- Red (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 54 tests, 7 failures (CI no-op `git diff --check`, Stop hook citations, explainer `#theme-toggle` static `aria-label` / `hidden`, `INSTALL.md` / `CLAUDE.md` leave-behind & generic rule example).
+- Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 81 passed, 0 failed each.
+- Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 54 tests, OK. Both `<script>` blocks in `docs/explainer.html` pass `node --check`; `git diff --check main...HEAD` clean.
+
 ## Review
 
-(To be recorded after independent review.)
+### First independent review (`648b4e9f`, fresh read-only context on `main...74397ad`)
+Found 6 BLOCKING, 9 IMPORTANT, 7 NIT. All 22 findings fixed:
+- **B1** (apostrophe `#` comment bypassing `guard-bash.sh`): added `.cmt` state + `__OK__` sentinel in `jq` tokenizer; added regression tests.
+- **B2** (`IFS` tab collapsing & `-m""` bypassing `--no-verify`/`git -C`): replaced `@tsv` with `\u001f` Unit Separator + `Q`/`U` quote-presence token prefix so empty quoted args never collapse and attached empty quotes don't consume the next arg.
+- **B3** (piped SQL `echo|printf | psql`, shell keywords `if/then`, wrapper flags `sudo -u`/`env -i`/`nohup`/`time`/`xargs`): tracked single-`|` vs `||` piping per segment and stripped shell keywords and wrappers with flags.
+- **B4** (attached Git short-option false positives & case-insensitive flags): added case-sensitive `guard_scan_short_cluster` stopping at `--` and arg-taking flags (`-m"rename"`, `-uno`, `tag -m "-d"`, `push -ofoo`, `branch -mdev`).
+- **B5** (`secret-scan.sh` leaking raw secrets into stderr): switched to `gitleaks git --pre-commit --staged --redact --no-banner`.
+- **B6** (CI bare `git diff --check` no-op): updated `.github/workflows/hook-tests.yml` to `fetch-depth: 0` and diff against PR `base.sha...HEAD` or Git empty tree.
+- **I1–I9 & N1–N7**: updated all Stop hooks to cite `(AGENTS.md, Verification and review)` and verified in `test_documents.py`; replaced tautological `test_install.py` tests with real settings/script/INSTALL contracts; fixed `#theme-toggle` accessibility (`hidden` + dynamic visible label + FOUC `<head>` script) and explainer `.claude/hooks/` mentions; removed repo-only `explainer.md` from `CLAUDE.md` and added `.claude/rules/explainer.md` + `CONTRIBUTING.md` to `INSTALL.md`'s leave-behind list; restored sanitized contract table in `docs/specs/2026-11-policy-core.md`; gated `mypy` and preferred `.venv/bin/` in `python-verify.sh`; expanded example-hook and `tsc` bounded-output (`<= 35` lines) tests; added Yarn adaptation notes in `pnpm-audit.sh` & `INSTALL.md`; added `core.hooksPath` check, relative `git -C` composition, multi-slash `rm`, `checkout`/`restore` pathspecs, `CDPATH= cd --`, `node_modules/.bin/vitest`, and `.claude/hooks/` scope note.
+
+### Scoped re-review of fix diff
+(Pending.)
+
+## Remaining verification gaps
+
+- **`dash` and macOS BSD tools:** `dash` is not installed on this Linux host (`/usr/bin/sh` symlinks to `bash`); `dash` and macOS (`bash 3.2` + BSD `awk`/`grep`/`tail`) will be exercised by GitHub Actions CI once pushed.
+- **`INSTALL.md` fresh-agent dry runs:** per `CONTRIBUTING.md:15`, fresh-agent dry runs against clean and previously configured fixture repos should be run before merging.
+- **Browser check of `docs/explainer.html`:** HTML5 parser balance and `node --check` passed locally, but live desktop/mobile visual & keyboard rendering (including the new `#theme-toggle`) has not been checked in a browser yet.
 
 ## Resuming From Here
 
-- Last verified state: branch `feat/playbook-v2-refinements` created from `00b08d7`; spec and plan written, awaiting user approval before editing shipped files.
-- Open decisions: spec approval for `tasks/playbook-v2-refinements/spec.md`.
-- Next action: upon approval, run Phase 1 red tests and implement Phases 1 through 3.
+- Last verified state: all 81 hook tests (`sh` and `bash`) and 54 Python document/install contracts pass; `git diff --check main...HEAD` clean; awaiting scoped independent re-review of the BLOCKING fix commit.
+- Open decisions: none (awaiting re-review and user confirmation before any push or PR).
+- Next action: commit review fixes, run scoped re-review on the fix diff, update Review section, and report final results to the user.

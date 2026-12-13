@@ -20,7 +20,7 @@ At the target repository root, record `git status --short` and inspect existing 
 
 The minimal install is `AGENTS.md` plus `.claude/skills/engineering-playbook/` (kept under `.claude/skills/` so all harnesses share one copy without duplicating the reference). Claude Code users also get a Claude bridge and may choose optional hooks (`.claude/settings.json` plus `.claude/hooks/*.sh`) and optional starter companions (`.claude/agents/code-reviewer.md`, `.claude/skills/qspec/`, `.claude/skills/qcheck/`). Other harnesses need no Claude bridge or hooks. Infer the harness from the request and existing setup; include any unresolved choice in the single plan.
 
-Leave this kit's README, INSTALL, CHANGELOG, docs, examples, tests, tasks, and CI behind (copy any matching stack recipe you choose from `examples/hooks/` into `.claude/hooks/`). The skill folder also receives the kit's LICENSE. The first actual task creates its own task files.
+Leave this kit's `README.md`, `INSTALL.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.claude/rules/explainer.md`, `docs/`, `examples/`, `tests/`, `tasks/`, and `.github/` behind (copy any matching stack recipe you choose from `examples/hooks/` into `.claude/hooks/`). The skill folder also receives the kit's LICENSE. The first actual task creates its own task files.
 
 ## 2. Prepare the merge
 
@@ -35,7 +35,7 @@ Prepare final file contents in scratch space. Preserve the project's formatting,
 | `CLAUDE.md` | `@AGENTS.md` |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` |
 
-If both files exist, preserve both and choose one bridge location; do not add duplicate imports. Keep existing notes. Make the hook note describe only hooks actually selected. If a Claude file is a symlink, resolve it before planning: keep a symlink to the root core without inserting an import into its target, or propose replacing it with a regular file. Other symlink destinations and symlinked installation directories need an explicit resolution in the plan before any write.
+If both files exist, preserve both and choose one bridge location; do not add duplicate imports. Keep existing notes. Make the hook and companion notes describe only the selected hooks and companions. If a Claude file is a symlink, resolve it before planning: keep a symlink to the root core without inserting an import into its target, or propose replacing it with a regular file. Other symlink destinations and symlinked installation directories need an explicit resolution in the plan before any write.
 
 ### Upgrades: replace the previous kit, preserve project changes
 
@@ -57,7 +57,7 @@ Read the clone's `.claude/settings.json`, `.claude/hooks/*.sh`, any chosen `exam
 | SessionStart | `.claude/hooks/session-start.sh` | Claude Code | Prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise. |
 | Stop | `.claude/hooks/stop-verify.sh` | The project has suitable local checks | A bounded verification reminder: exits 0 if `jq` is absent or `stop_hook_active` is true, emits up to 30 lines of failure output, and permits a blocked handoff on continuation. It does not certify success. |
 
-For non-npm stacks or secret scanning, adapt the tested templates in `examples/hooks/` (`python-verify.sh`, `go-verify.sh`, `rust-verify.sh`, `pnpm-audit.sh`, `secret-scan.sh`) or omit the hook. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard. Optional starter companions (`.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`) may be installed for Claude Code when requested.
+For non-npm stacks or secret scanning, adapt the tested templates in `examples/hooks/` (`python-verify.sh`, `go-verify.sh`, `rust-verify.sh`, `pnpm-audit.sh` with Yarn notes inside, `secret-scan.sh`) or omit the hook. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard. Optional starter companions (`.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`) may be installed for Claude Code when requested.
 
 The command filter is accident prevention, not a security boundary. It can block harmless quoted text and miss aliases, scripts, computed paths, or other shell syntax. Formatting checks also do not defend against concurrent filesystem changes or a malicious formatter. Use the harness's tool permissions and OS sandbox to limit filesystem, network, and command access. Hook configuration must not weaken those controls. Other harnesses rely on their own controls and CI.
 

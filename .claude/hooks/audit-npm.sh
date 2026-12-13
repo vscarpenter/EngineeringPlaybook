@@ -9,7 +9,7 @@ f=$(jq -ers 'if length == 1 then .[0].tool_input.file_path else null end | selec
 f=${f%/}
 
 p="${CLAUDE_PROJECT_DIR%/}"
-[ -n "$p" ] && cd -P "$p" 2>/dev/null || exit 0
+[ -n "$p" ] && CDPATH= cd -P -- "$p" 2>/dev/null || exit 0
 p=$(pwd -P && printf /) || exit 0
 p=${p%?/}
 
@@ -17,7 +17,7 @@ case "$f" in /*) ;; *) exit 0 ;; esac
 case "$f" in */../*|*/..|*/node_modules/*) exit 0 ;; esac
 [ ! -L "$f" ] && [ -f "$f" ] || exit 0
 
-d=$(CDPATH= cd -P "${f%/*}" 2>/dev/null && pwd -P && printf /) || exit 0
+d=$(CDPATH= cd -P -- "${f%/*}" 2>/dev/null && pwd -P && printf /) || exit 0
 d=${d%?/}
 case "$d/" in "$p/"*) ;; *) exit 0 ;; esac
 

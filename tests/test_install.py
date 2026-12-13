@@ -65,53 +65,36 @@ class InstallationContractTests(unittest.TestCase):
         self.assertIn("/qspec", GUIDE)
         self.assertIn("/qcheck", GUIDE)
         self.assertRegex(GUIDE, r"inline.*hook|earlier.*inline|v2\.0")
+        self.assertIn(".claude/rules/explainer.md", GUIDE)
+        self.assertIn("CONTRIBUTING.md", GUIDE)
+        self.assertRegex(GUIDE, r"companions.*note|hook and companion|selected hooks and companions")
+        bridge = (ROOT / "CLAUDE.md").read_text()
+        self.assertNotIn("explainer.md", bridge, "Kit CLAUDE.md must not hardcode repo-only rule path")
 
-    def test_symlinked_claude_bridge_fixture_resolves_without_self_import(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            core = root / "AGENTS.md"
-            core.write_text("# AGENTS.md\nShared rules.\n")
-            bridge = root / "CLAUDE.md"
-            bridge.symlink_to("AGENTS.md")
-            self.assertTrue(bridge.is_symlink())
-            self.assertEqual(bridge.resolve(), core.resolve())
-            self.assertNotIn("@AGENTS.md", core.read_text())
-
-    def test_settings_json_upgrade_merge_preserves_custom_hooks_and_permissions(self) -> None:
+    def test_every_shipped_hook_script_is_referenced_and_documented(self) -> None:
         kit_settings = json.loads(SETTINGS_PATH.read_text())
-        existing_project = {
-            "permissions": {"deny": ["Bash(curl *)"]},
-            "hooks": {
-                "PostToolUse": [
-                    {
-                        "matcher": "Edit|Write",
-                        "hooks": [
-                            {"type": "command", "command": "echo legacy-kit-biome; b=node_modules/.bin/biome"},
-                            {"type": "command", "command": "echo project-custom-lint"},
-                        ],
-                    }
-                ]
-            },
-        }
-        # Simulate replacing only the kit-owned handler while preserving custom hooks and permissions.
-        kit_post = kit_settings["hooks"]["PostToolUse"][0]["hooks"]
-        kept_custom = [
-            h for h in existing_project["hooks"]["PostToolUse"][0]["hooks"]
-            if "legacy-kit-biome" not in h["command"]
-        ]
-        merged = {
-            **existing_project,
-            "hooks": {
-                **kit_settings["hooks"],
-                "PostToolUse": [{"matcher": "Edit|Write", "hooks": [*kit_post, *kept_custom]}],
-            },
-        }
-        parsed = json.loads(json.dumps(merged))
-        self.assertEqual(parsed["permissions"], {"deny": ["Bash(curl *)"]})
-        post_cmds = [h["command"] for h in parsed["hooks"]["PostToolUse"][0]["hooks"]]
-        self.assertIn("echo project-custom-lint", post_cmds)
-        self.assertTrue(any("format-biome.sh" in c for c in post_cmds))
-        self.assertFalse(any("legacy-kit-biome" in c for c in post_cmds))
+        referenced: set[str] = set()
+        for groups in kit_settings["hooks"].values():
+            for group in groups:
+                for handler in group["hooks"]:
+                    self.assertEqual(handler.get("type"), "command")
+                    cmd = handler.get("command", "")
+                    self.assertTrue(cmd)
+                    for match in re.findall(r"\.claude/hooks/([A-Za-z0-9._-]+\.sh)", cmd):
+                        referenced.add(match)
+        on_disk = {p.name for p in (ROOT / ".claude/hooks").glob("*.sh")}
+        self.assertTrue(referenced)
+        self.assertEqual(referenced, on_disk)
+        for name in referenced:
+            with self.subTest(hook_script=name):
+                self.assertIn(f".claude/hooks/{name}", GUIDE)
+
+    def test_install_guide_protects_symlinks_and_preserves_project_settings(self) -> None:
+        self.assertIn("symlink", GUIDE)
+        self.assertIn("without inserting an import into its target", GUIDE)
+        self.assertIn("Check that neither case imports itself", GUIDE)
+        self.assertIn("unrelated project hooks", GUIDE)
+        self.assertIn("permissions", GUIDE)
 
 
 if __name__ == "__main__":

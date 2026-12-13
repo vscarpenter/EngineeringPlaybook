@@ -8,12 +8,12 @@ if [ "$(jq -r '.stop_hook_active // false' 2>/dev/null)" = 'true' ]; then
 fi
 
 p="${CLAUDE_PROJECT_DIR%/}"
-[ -n "$p" ] && cd "$p" 2>/dev/null || exit 0
+[ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f Cargo.toml ] && command -v cargo >/dev/null 2>&1 || exit 0
 
 out=$(cargo test 2>&1) || {
   printf '%s\n' "$out" | tail -n 30 >&2
-  echo 'cargo test failed. Fix it before ending the session (AGENTS.md, Git and task state).' >&2
+  echo 'cargo test failed. Fix it before ending the session (AGENTS.md, Verification and review).' >&2
   exit 2
 }
 

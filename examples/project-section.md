@@ -6,7 +6,7 @@ Replace the placeholder `## Project` section in your repository's `AGENTS.md` wi
 ## Project
 
 - Test, lint, typecheck, and build commands (run from repo root):
-  - Unit tests: `npm test` (affected file: `npx vitest run <path>` or `node --test <path>`)
+  - Unit tests: `npm test` (affected file: `node_modules/.bin/vitest run <path>` or `node --test <path>`)
   - Typecheck: `node_modules/.bin/tsc --noEmit`
   - Format check: `node_modules/.bin/biome check .`
   - Build: `npm run build`

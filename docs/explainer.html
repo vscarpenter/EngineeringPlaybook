@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="What the Engineering Playbook is for, and how it guides an AI coding agent toward work it can prove.">
 <title>Engineering Playbook Explained</title>
+<script>try{var t=localStorage.getItem("ep-explainer-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,400..900;1,400..900&amp;family=Martian+Mono:wdth,wght@75..112.5,300..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&amp;display=swap">
@@ -771,7 +772,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
     <div>
       <div class="eyebrow-row" data-rise style="--i:0">
         <p class="eyebrow">Engineering Playbook v2.0 · an explainer</p>
-        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme">Theme: Auto</button>
+        <button type="button" class="theme-toggle" id="theme-toggle" hidden>Theme: Auto</button>
       </div>
       <h1 data-rise style="--i:1">What it takes for an agent to say <mark style="--i:3">“done.”</mark></h1>
       <p class="lede" data-rise style="--i:2">The Engineering Playbook is a set of operating rules for AI coding agents and the people who run them. It names the common ways an agent fails, then answers each one with a gate the agent has to pass.</p>
@@ -877,7 +878,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr><th scope="row">Project specifics</th><td>The Project section of <code>AGENTS.md</code></td><td>Always</td></tr>
             <tr><th scope="row">Path-scoped rules</th><td><code>.claude/rules/*.md</code></td><td>Only when the agent reads matching files</td></tr>
             <tr><th scope="row">Full reference</th><td>The <code>engineering-playbook</code> skill</td><td>When invoked or pointed to</td></tr>
-            <tr><th scope="row">Mechanical checks</th><td><code>.claude/settings.json</code> hooks and CI</td><td>At configured events and builds</td></tr>
+            <tr><th scope="row">Mechanical checks</th><td><code>.claude/settings.json</code>, <code>.claude/hooks/*.sh</code>, and CI</td><td>At configured events and builds</td></tr>
           </tbody>
         </table>
       </div>
@@ -1108,7 +1109,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 
     <section class="section" id="hooks">
       <h2>What the hooks check</h2>
-      <p class="refs">Playbook 7.5 · .claude/settings.json</p>
+      <p class="refs">Playbook 7.5 · .claude/settings.json · .claude/hooks/</p>
       <div class="prose">
         <p>A configured hook runs at its event whether or not the agent remembers the rule. Its command runs outside the model, but returned task state and diagnostics use context. Each hook acts only on tools the project already has, and none downloads anything.</p>
         <p>These checks are best effort. A shell-text filter cannot recognize every destructive operation. Read the <a href="https://github.com/vscarpenter/EngineeringPlaybook/blob/main/README.md#optional-hooks">prerequisites and limits</a>, and configure harness permissions and sandboxing for the access the agent needs.</p>
@@ -1317,6 +1318,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       themeBtn.textContent = labels[mode];
       try { localStorage.setItem("ep-explainer-theme", mode); } catch (_) {}
     };
+    themeBtn.hidden = false;
     apply(mode);
     themeBtn.addEventListener("click", () => apply(modes[(modes.indexOf(mode) + 1) % modes.length]));
   }

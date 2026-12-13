@@ -345,16 +345,21 @@ class DocumentContracts(unittest.TestCase):
 
     def test_hook_agents_citations_match_core_headings(self) -> None:
         headings = set(re.findall(r"^## (.+)$", read(CORE), re.MULTILINE))
-        sources = [read(SETTINGS)]
-        if HOOKS_DIR.is_dir():
-            sources.extend(read(p) for p in sorted(HOOKS_DIR.glob("*.sh")))
+        sources = [("settings.json", read(SETTINGS))]
+        for directory in (HOOKS_DIR, ROOT / "examples/hooks"):
+            if directory.is_dir():
+                for p in sorted(directory.glob("*.sh")):
+                    sources.append((str(p.relative_to(ROOT)), read(p)))
         citations = []
-        for src in sources:
-            citations.extend(re.findall(r"\(AGENTS\.md, ([^)]+)\)", src))
+        for name, src in sources:
+            for cited in re.findall(r"\(AGENTS\.md, ([^)]+)\)", src):
+                citations.append((name, cited))
         self.assertTrue(citations, "Expected at least one AGENTS.md citation in hooks")
-        for cited in citations:
-            with self.subTest(cited=cited):
+        for name, cited in citations:
+            with self.subTest(source=name, cited=cited):
                 self.assertIn(cited, headings)
+                if name.endswith("verify.sh"):
+                    self.assertEqual(cited, "Verification and review")
 
     def test_skill_router_targets_exist_in_reference(self) -> None:
         reference = read(REFERENCE)
@@ -385,7 +390,22 @@ class DocumentContracts(unittest.TestCase):
         self.assertEqual(spine_appendices, ref_appendices)
 
     def test_markdown_relative_links_resolve(self) -> None:
-        for doc in (README, ROOT / "INSTALL.md", ROOT / "CONTRIBUTING.md", CORE, BRIDGE):
+        docs = [
+            README,
+            ROOT / "INSTALL.md",
+            ROOT / "CONTRIBUTING.md",
+            ROOT / "CHANGELOG.md",
+            CORE,
+            BRIDGE,
+            ROUTER,
+            REFERENCE,
+            ROOT / ".claude/skills/qspec/SKILL.md",
+            ROOT / ".claude/skills/qcheck/SKILL.md",
+            *sorted((ROOT / "examples").glob("*.md")),
+        ]
+        for doc in docs:
+            if not doc.exists():
+                continue
             text = read(doc)
             for label, href in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", text):
                 if href.startswith(("http://", "https://", "mailto:", "#")):
@@ -394,14 +414,17 @@ class DocumentContracts(unittest.TestCase):
                 if not target:
                     continue
                 resolved = (doc.parent / target).resolve()
-                with self.subTest(doc=doc.name, href=href):
+                with self.subTest(doc=str(doc.relative_to(ROOT)), href=href):
                     self.assertTrue(resolved.exists(), f"Broken link [{label}]({href}) in {doc.name}")
 
-    def test_explainer_html_parses_cleanly_and_has_no_dead_theme_css(self) -> None:
+    def test_explainer_html_parses_cleanly_and_has_accessible_theme_toggle(self) -> None:
         page = read(EXPLAINER)
 
         class BalanceChecker(HTMLParser):
-            void = {"meta", "link", "input", "br", "hr", "img", "path", "rect", "source"}
+            void = {
+                "area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "param", "source", "track", "wbr",
+            }
 
             def __init__(self) -> None:
                 super().__init__()
@@ -428,6 +451,10 @@ class DocumentContracts(unittest.TestCase):
             script_match = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
             self.assertIsNotNone(script_match)
             self.assertIn("data-theme", script_match.group(1), "Dead data-theme CSS with no JS controller")
+            btn = re.search(r'<button\b[^>]*id="theme-toggle"[^>]*>', page)
+            self.assertIsNotNone(btn)
+            self.assertIn("hidden", btn.group(0), "Theme toggle should stay hidden without JS")
+            self.assertNotIn("aria-label=", btn.group(0), "Static aria-label hides current theme text")
 
     def test_lessons_stays_within_one_screen_budget(self) -> None:
         lessons = read(LESSONS)
@@ -521,6 +548,12 @@ class DocumentContracts(unittest.TestCase):
         self.assertTrue(uses)
         for action in uses:
             self.assertRegex(action, r"@[0-9a-f]{40}$", f"Action not pinned to commit SHA: {action}")
+
+    def test_ci_whitespace_check_inspects_committed_tree_not_clean_worktree(self) -> None:
+        wf = read(ROOT / ".github/workflows/hook-tests.yml")
+        self.assertIn("git diff --check", wf)
+        self.assertNotRegex(wf, re.compile(r"^\s*run:\s*git diff --check\s*$", re.MULTILINE))
+        self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904|base\.sha")
 
 
 if __name__ == "__main__":

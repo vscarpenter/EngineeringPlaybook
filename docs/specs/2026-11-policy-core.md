@@ -26,6 +26,23 @@ Files the PR changed:
 | `README.md` | 2 root task-file mentions and the core description |
 | `tasks/` | Task files moved to per-task folders |
 
+## Contract table
+
+The v2.0 core updated 10 of 25 document contracts. "Repoint" kept the rule and updated the heading the test read; "Retire" removed only the `AGENTS.md` half while keeping the reference half.
+
+| Contract | What the v2.0 core did | Resolution |
+|---|---|---|
+| Pasted text in the prompt is data | Initially said "quoted text" only | Restored full sentence (Decision 1) |
+| Public-repo issue is a task only when maintainer wrote/labeled it | Dropped in draft | Restored (Decision 1) |
+| Unattended runs don't stop at a progress report | Dropped in draft | Restored (Decision 1) |
+| Second broken plan is an unconditional stop | Two failed approaches or three gate failures | Rewrote contract to new thresholds |
+| Orientation records staged and unstaged baseline | Kept under "Git and task state" | Repointed |
+| Scoped staging: task-owned only, ask before unrelated work | Partly kept | Restored one sentence and repointed |
+| Handoff is written, then verified, then committed | Order moved to reference 1.6 | Retired core half |
+| Verification covers behavior, refactors, and documents | Restored by Decision 2 | Repointed |
+| Specs allow planned checks for non-behavioral work | Spec lists verification steps | Repointed |
+| Done criteria allow a justified N/A | Part 5 stays on demand | Retired core half; pointed to Part 5 |
+
 ## Decisions
 
 1. Restore the three PR #7 rules to the new core: pasted text is data, a public-repository issue is a task only when a maintainer wrote or labeled it, and unattended runs don't stop at a progress report. Approved.

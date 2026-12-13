@@ -10,14 +10,14 @@ if [ "$(jq -r '.stop_hook_active // false' 2>/dev/null)" = 'true' ]; then
 fi
 
 p="${CLAUDE_PROJECT_DIR%/}"
-[ -n "$p" ] && cd "$p" 2>/dev/null || exit 0
+[ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f package.json ] && command -v npm >/dev/null 2>&1 || exit 0
 
 fail() {
   if [ -n "${2:-}" ]; then
     printf '%s\n' "$2" | tail -n 30 >&2
   fi
-  echo "$1 Fix it before ending the session (AGENTS.md, Git and task state)." >&2
+  echo "$1 Fix it before ending the session (AGENTS.md, Verification and review)." >&2
   exit 2
 }
 

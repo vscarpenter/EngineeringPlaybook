@@ -209,7 +209,7 @@ Add a rule to `tasks/lessons.md` only when the user confirms it applies to futur
 - **Packages are code changes.** Adding a dependency requires explicit approval. In unattended mode, a needed dependency is a stop condition (1.2). Every dependency you install is reviewed, pinned, and audited before commit. Prefer the standard library (2.5).
 - **Vet MCP servers and plugins like dependencies.** Publisher, permissions requested, pinned version.
 - **No destructive operations without explicit human confirmation:** force pushes, history rewrites, branch or tag deletion, recursive file deletion, dropping tables, deleting cloud resources. Confirm the operation and its target. In unattended mode these are stop conditions (1.2). Cleaning a verified, disposable build or cache directory inside the workspace needs no confirmation.
-- **Stay in scope.** Do not modify CI credentials, hook configuration, or agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`) unless the task is about them.
+- **Stay in scope.** Do not modify CI credentials, hook configuration, or agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`) unless the task is about them.
 
 ---
 
