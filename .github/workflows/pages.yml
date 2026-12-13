@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - docs/explainer.html
+      - docs/og-image.png
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -40,6 +41,7 @@ jobs:
           mkdir -p _site
           cp docs/explainer.html _site/index.html
           cp docs/explainer.html _site/explainer.html
+          cp docs/og-image.png _site/og-image.png
 
       # Pinned to commit SHA (v4.0.0)
       - uses: actions/upload-pages-artifact@7b1f4a76579620b79796677f52cf54e38e1548b6
