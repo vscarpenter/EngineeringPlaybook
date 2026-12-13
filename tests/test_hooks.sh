@@ -13,6 +13,7 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SETTINGS="${SETTINGS:-$ROOT/.claude/settings.json}"
+HOOKS_DIR="${HOOKS_DIR:-$ROOT/.claude/hooks}"
 REQUESTED_SH="${HOOK_SH:-sh}"
 HOOK_SH="$(command -v "$REQUESTED_SH")" || { echo "no such shell: $REQUESTED_SH" >&2; exit 1; }
 command -v jq >/dev/null || { echo "these tests need jq, as the hooks do" >&2; exit 1; }
@@ -32,11 +33,16 @@ hook() { # hook <event> <word>
     '[.hooks[$e][].hooks[].command | select(contains($w))][0] // empty' "$SETTINGS"
 }
 
-FORMAT="$(hook PostToolUse biome)"
-AUDIT="$(hook PostToolUse audit)"
-STOP="$(hook Stop stop_hook_active)"
-SESSION="$(hook SessionStart tasks/lessons.md)"
-PRE="$(hook PreToolUse Blocked)"
+FORMAT="$(hook PostToolUse format-biome.sh)"
+[ -n "$FORMAT" ] || FORMAT="$(hook PostToolUse biome)"
+AUDIT="$(hook PostToolUse audit-npm.sh)"
+[ -n "$AUDIT" ] || AUDIT="$(hook PostToolUse audit)"
+STOP="$(hook Stop stop-verify.sh)"
+[ -n "$STOP" ] || STOP="$(hook Stop stop_hook_active)"
+SESSION="$(hook SessionStart session-start.sh)"
+[ -n "$SESSION" ] || SESSION="$(hook SessionStart tasks/lessons.md)"
+PRE="$(hook PreToolUse guard-bash.sh)"
+[ -n "$PRE" ] || PRE="$(hook PreToolUse Blocked)"
 
 # The hook's PATH holds the stubs and links to the few real tools the hooks
 # use. A real npm, npx, or pip-audit on this machine can never satisfy a test.
@@ -48,10 +54,14 @@ new_project() { # new_project [folder name]
   RUN_DIR="$PROJ"
   PROJECT_DIR_VALUE="$PROJ"
   mkdir -p "$BIN" "$PROJ/src"
+  if [ -d "$HOOKS_DIR" ]; then
+    mkdir -p "$PROJ/.claude/hooks"
+    cp "$HOOKS_DIR"/*.sh "$PROJ/.claude/hooks/" 2>/dev/null || true
+  fi
   : >"$PROJ/src/a.js"
   PHYSICAL_PROJ="$(cd "$PROJ" && pwd -P)"
   : >"$CALLS"
-  for tool in jq grep cat git; do
+  for tool in jq grep cat git awk tail head tr; do
     real="$(command -v "$tool")" && ln -s "$real" "$BIN/$tool"
   done
 }
@@ -483,11 +493,110 @@ should_exit_0_when_the_project_dir_is_unset() {
 should_hold_no_npx_in_settings() {
   new_project
   ! grep -q 'npx' "$SETTINGS" || problem "settings.json calls npx, which fetches a package that is not installed"
+  for dir in "$HOOKS_DIR" "$ROOT/examples/hooks"; do
+    [ -d "$dir" ] || continue
+    for script in "$dir"/*.sh; do
+      [ -f "$script" ] || continue
+      ! grep -Eq '(^|[^[:alnum:]_])npx([[:space:]]|$)' "$script" || problem "$script calls npx"
+    done
+  done
 }
 
 should_hold_no_pip_audit_in_settings() {
   new_project
   ! grep -q 'pip-audit' "$SETTINGS" || problem "settings.json calls pip-audit, which installs what it audits"
+  for dir in "$HOOKS_DIR" "$ROOT/examples/hooks"; do
+    [ -d "$dir" ] || continue
+    for script in "$dir"/*.sh; do
+      [ -f "$script" ] || continue
+      ! grep -q 'pip-audit' "$script" || problem "$script calls pip-audit"
+    done
+  done
+}
+
+should_invoke_modular_hook_scripts_from_settings() {
+  new_project
+  for script in guard-bash.sh format-biome.sh audit-npm.sh session-start.sh stop-verify.sh; do
+    grep -qF ".claude/hooks/$script" "$SETTINGS" || problem "settings.json does not invoke .claude/hooks/$script"
+    [ -f "$HOOKS_DIR/$script" ] || problem "missing hook script $HOOKS_DIR/$script"
+  done
+}
+
+should_fail_closed_when_guard_bash_script_is_missing() {
+  new_project
+  rm -f "$PROJ/.claude/hooks/guard-bash.sh"
+  run_hook "$PRE" "$(ran 'npm test')"
+  expect_status 2
+  expect_err "Blocked"
+}
+
+should_include_bounded_failure_output_from_stop_hook() {
+  js_project
+  cat >"$BIN/npm" <<'EOF'
+#!/bin/sh
+i=1
+while [ "$i" -le 60 ]; do
+  echo "test-failure-line-$i" >&2
+  i=$((i + 1))
+done
+exit 1
+EOF
+  chmod +x "$BIN/npm"
+  run_hook "$STOP" '{"stop_hook_active": false}'
+  expect_status 2
+  expect_err "test-failure-line-60"
+  lines=$(wc -l <"$PROJ/.err")
+  [ "$lines" -le 40 ] || problem "stop hook stderr exceeded 40 lines ($lines)"
+}
+
+should_allow_benign_commands_mentioning_blocked_phrases() {
+  new_project
+  for command in \
+    'grep -n "drop table" tests/test_hooks.sh' \
+    'echo "git push --force"' \
+    'git commit -m "block git push --force in hook"' \
+    'git commit -am "--no-verify docs note"' \
+    'git branch -m old-branch new-branch' \
+    'rm -rf ./build && rm -f ~'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 0 ] || problem "guard falsely blocked [$command]"
+  done
+}
+
+should_block_tag_clean_branch_force_worktree_wipe_and_no_verify() {
+  new_project
+  for command in \
+    'git tag -d v1.0' \
+    'git tag --delete v1.0' \
+    'git branch -f main HEAD~5' \
+    'git branch -M main' \
+    'git clean -fd' \
+    'git clean --force' \
+    'git checkout -- .' \
+    'git restore .' \
+    'git commit --no-verify -m "wip"' \
+    'git commit -n -m "wip"' \
+    'git push --no-verify origin feat/x' \
+    'rm -rf .' \
+    'rm -rf ..'; do
+    run_hook "$PRE" "$(ran "$command")"
+    [ "$STATUS" -eq 2 ] || problem "guard allowed [$command]"
+    expect_err "Blocked"
+  done
+}
+
+should_block_direct_git_commit_on_main_or_master_and_allow_on_task_branch() {
+  new_project
+  git -C "$PROJ" init -q -b main
+  run_hook "$PRE" "$(ran 'git commit -m "wip"')"
+  expect_status 2
+  expect_err "Blocked"
+  git -C "$PROJ" checkout -q -b master
+  run_hook "$PRE" "$(ran 'git commit -m "wip"')"
+  expect_status 2
+  git -C "$PROJ" checkout -q -b feat/test-branch
+  run_hook "$PRE" "$(ran 'git commit -m "wip"')"
+  expect_status 0
 }
 
 # --- Destructive-command guard and session context -----------------------------

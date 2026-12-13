@@ -21,10 +21,10 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - [x] Run green verification and commit Phase 1.
 
 ### Phase 2: Reference reachability, policy reconciliation, and modular hooks
-- [ ] Write failing tests first (red run) for extracted `.claude/hooks/*.sh`, bounded `Stop` diagnostics, `PreToolUse` quote/segment parsing & new guards, and updated core/router contracts.
-- [ ] Extract `.claude/hooks/{guard-bash,format-biome,audit-npm,session-start,stop-verify}.sh` and update `.claude/settings.json`.
-- [ ] Update `AGENTS.md` (< 1,050 words), `SKILL.md` (add 1.1/1.5/1.7/1.8), `engineering-playbook.md` (trim Part 2 basics, add 1.4/1.6 worktree/live-probe rules, modernize Part 7, extract Appendices A & B), and create `CHANGELOG.md`.
-- [ ] Run green verification + hook mutation checks and commit Phase 2.
+- [x] Write failing tests first (red run) for extracted `.claude/hooks/*.sh`, bounded `Stop` diagnostics, `PreToolUse` quote/segment parsing & new guards, and updated core/router contracts.
+- [x] Extract `.claude/hooks/{guard-bash,format-biome,audit-npm,session-start,stop-verify}.sh` and update `.claude/settings.json`.
+- [x] Update `AGENTS.md` (< 1,050 words), `SKILL.md` (add 1.1/1.5/1.7/1.8), `engineering-playbook.md` (trim Part 2 basics, add 1.4/1.6 worktree/live-probe rules, modernize Part 7, extract Appendices A & B), and create `CHANGELOG.md`.
+- [x] Run green verification + hook mutation checks and commit Phase 2.
 
 ### Phase 3: Turnkey companions, multi-stack examples, install/CI polish
 - [ ] Write failing tests first (red run) for companion subagent/skills, `examples/hooks/*.sh`, and `tests/test_install.py` fixture tests.
@@ -44,6 +44,13 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - Red (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 41 tests, 6 failures (`dead data-theme CSS`, missing `Appendix B` in spine, stale `Security` and `handoff` hook citations, `tasks/lessons.md` 61 > 35 lines, README missing pasted text / verification steps).
 - Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 65 passed, 0 failed each.
 - Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 41 tests, OK. `tasks/lessons.md` pruned to 20 lines / 276 words; explainer JS passed `node --check`; `git diff --check` clean.
+
+### Phase 2
+- Red (`bash tests/test_hooks.sh`): 65 passed, 6 failed (modular hooks missing, Stop output dropped, false positives on benign phrases, missing guards on tag/clean/branch-force/worktree/no-verify/main-branch commits).
+- Red (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 46 tests, 7 failures (missing `CHANGELOG.md`, missing `AGENTS.md` pointers & reconciled rules, unrouted `1.5`/`1.7`/`1.8`, missing worktree/live-service/multi-harness content).
+- Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 71 passed, 0 failed each.
+- Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 46 tests, OK. `AGENTS.md` before `## Project` is 1,033 words (< 1,050); zero em/en dashes; `git diff --check` clean.
+- Hook mutations tested on copies via `HOOKS_DIR=<copy>`: removing `jq` guard, dropping `tail` diagnostics, disabling `main`/`master` branch check, disabling `--no-verify`, disabling `tag -d`, and disabling `clean -f` all killed by `tests/test_hooks.sh`.
 
 ## Review
 

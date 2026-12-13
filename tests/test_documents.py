@@ -439,6 +439,44 @@ class DocumentContracts(unittest.TestCase):
         self.assertRegex(table, r"[Pp]asted text")
         self.assertRegex(table, r"verification steps")
 
+    def test_core_reaches_part_4_test_quality_and_lessons(self) -> None:
+        core = read(CORE)
+        self.assertIn("Playbook Part 4", core)
+        self.assertIn("Playbook 3.2", core)
+        self.assertIn("Playbook 1.7", core)
+        self.assertRegex(core, r"SKILL\.md|table of contents|reference")
+
+    def test_core_preserves_reconciled_v2_policy_rules(self) -> None:
+        core = read(CORE)
+        self.assertRegex(core, r"beyond the ticket|beyond scope")
+        self.assertRegex(core, r"Never widen scope|widen scope to unblock")
+        self.assertRegex(core, r"MCP|plugins")
+        self.assertRegex(core, r"BLOCKING.*evidence|evidence.*BLOCKING")
+
+    def test_skill_router_covers_all_part_1_sections(self) -> None:
+        table = read(ROUTER).split("## Gotchas", 1)[0]
+        for sec in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
+            with self.subTest(section=sec):
+                self.assertIn(sec, table)
+
+    def test_changelog_holds_release_history_outside_reference(self) -> None:
+        changelog = ROOT / "CHANGELOG.md"
+        self.assertTrue(changelog.exists(), "CHANGELOG.md missing")
+        notes = read(changelog)
+        self.assertIn("2.0", notes)
+        self.assertIn("1.0", notes)
+        reference = read(REFERENCE)
+        self.assertNotIn("## Appendix A:", reference)
+        self.assertNotIn("## Appendix B:", reference)
+        self.assertIn("CHANGELOG.md", reference)
+
+    def test_reference_covers_worktree_coordination_and_multi_harness_primitives(self) -> None:
+        reference = read(REFERENCE)
+        self.assertRegex(section(reference, "1.6 Context, commits, and handoff"), r"worktree")
+        self.assertRegex(section(reference, "1.4 Verification first"), r"staging|live service|production")
+        part7 = section(reference, "Part 7: Human Playbook: Agent Primitives")
+        self.assertRegex(part7, r"Codex|Cursor|harness")
+
 
 if __name__ == "__main__":
     unittest.main()
