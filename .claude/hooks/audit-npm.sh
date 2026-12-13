@@ -1,0 +1,39 @@
+#!/bin/sh
+# PostToolUse (Edit|Write): run npm audit when a project manifest or npm
+# lockfile changes and both npm and an npm lockfile exist at the project root.
+# Exit code 2 reports findings to the model; the edit already happened.
+
+command -v jq >/dev/null 2>&1 || exit 0
+
+f=$(jq -ers 'if length == 1 then .[0].tool_input.file_path else null end | select(type == "string" and length > 0 and (contains("\u0000") | not)) | . + "/"' 2>/dev/null) || exit 0
+f=${f%/}
+
+p="${CLAUDE_PROJECT_DIR%/}"
+[ -n "$p" ] && CDPATH= cd -P -- "$p" 2>/dev/null || exit 0
+p=$(pwd -P && printf /) || exit 0
+p=${p%?/}
+
+case "$f" in /*) ;; *) exit 0 ;; esac
+case "$f" in */../*|*/..|*/node_modules/*) exit 0 ;; esac
+[ ! -L "$f" ] && [ -f "$f" ] || exit 0
+
+d=$(CDPATH= cd -P -- "${f%/*}" 2>/dev/null && pwd -P && printf /) || exit 0
+d=${d%?/}
+case "$d/" in "$p/"*) ;; *) exit 0 ;; esac
+
+f="$d/${f##*/}"
+case "$f" in */node_modules/*) exit 0 ;; esac
+
+case "${f##*/}" in
+  package.json|package-lock.json|npm-shrinkwrap.json) ;;
+  *) exit 0 ;;
+esac
+
+[ -f package-lock.json ] || [ -f npm-shrinkwrap.json ] || exit 0
+command -v npm >/dev/null 2>&1 || exit 0
+
+npm audit --audit-level=high >&2 || {
+  echo 'npm audit failed or found issues. Resolve them before continuing.' >&2
+  exit 2
+}
+exit 0

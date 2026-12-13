@@ -18,9 +18,9 @@ If the person specified a revision, check it out first and read that revision's 
 
 At the target repository root, record `git status --short` and inspect existing instructions, settings, skills, and task files. Read the README, any contributing guide, manifests, and CI to identify the stack and safe verification commands. Do not execute project scripts during inventory. Ask if the target is not a Git repository, is not the root, or an installation destination has uncommitted changes.
 
-The minimal install is `AGENTS.md` plus `.claude/skills/engineering-playbook/`. Claude Code users also get a Claude bridge and may choose the optional hooks. Other harnesses need neither the bridge nor hooks. Infer the harness from the request and existing setup; include any unresolved choice in the single plan.
+The minimal install is `AGENTS.md` plus `.claude/skills/engineering-playbook/` (kept under `.claude/skills/` so all harnesses share one copy without duplicating the reference). Claude Code users also get a Claude bridge and may choose optional hooks (`.claude/settings.json` plus `.claude/hooks/*.sh`) and optional starter companions (`.claude/agents/code-reviewer.md`, `.claude/skills/qspec/`, `.claude/skills/qcheck/`). Other harnesses need no Claude bridge or hooks. Infer the harness from the request and existing setup; include any unresolved choice in the single plan.
 
-Leave this kit's README, INSTALL, docs, tests, tasks, and CI behind. The skill folder also receives the kit's LICENSE. The first actual task creates its own task files.
+Leave this kit's `README.md`, `INSTALL.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.claude/rules/explainer.md`, `docs/`, `examples/`, `tests/`, `tasks/`, and `.github/` behind (copy any matching stack recipe you choose from `examples/hooks/` into `.claude/hooks/`). The skill folder also receives the kit's LICENSE. The first actual task creates its own task files.
 
 ## 2. Prepare the merge
 
@@ -35,29 +35,29 @@ Prepare final file contents in scratch space. Preserve the project's formatting,
 | `CLAUDE.md` | `@AGENTS.md` |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` |
 
-If both files exist, preserve both and choose one bridge location; do not add duplicate imports. Keep existing notes. Make the hook note describe only hooks actually selected. If a Claude file is a symlink, resolve it before planning: keep a symlink to the root core without inserting an import into its target, or propose replacing it with a regular file. Other symlink destinations and symlinked installation directories need an explicit resolution in the plan before any write.
+If both files exist, preserve both and choose one bridge location; do not add duplicate imports. Keep existing notes. Make the hook and companion notes describe only the selected hooks and companions. If a Claude file is a symlink, resolve it before planning: keep a symlink to the root core without inserting an import into its target, or propose replacing it with a regular file. Other symlink destinations and symlinked installation directories need an explicit resolution in the plan before any write.
 
 ### Upgrades: replace the previous kit, preserve project changes
 
 Read `.claude/skills/engineering-playbook/INSTALLED_FROM` when present. It identifies the previous kit source commit, not a checksum of locally customized files. Use a three-way comparison: previous kit, current project, and new kit. Retrieve the previous files from Git history; do not execute old hooks.
 
-For settings, compare individual handlers by event, matcher, and command. Replace or remove unchanged previous-kit handlers as the new kit requires. Preserve unrelated project hooks and every unrelated settings key, including permissions. If a handler was customized or ownership is ambiguous, show the old/local/new versions and resolve it in the plan. Do not append a new version beside an obsolete kit handler. Identical handlers should appear only once.
+For settings and hook scripts, compare individual handlers by event, matcher, and command. When upgrading from v1.0 or v2.0 inline hook commands to `.claude/hooks/*.sh`, replace the unchanged earlier inline kit handlers with the new script-backed handlers and install the matching `.claude/hooks/*.sh` scripts. Preserve unrelated project hooks and every unrelated settings key, including permissions. If a handler was customized or ownership is ambiguous, show the old/local/new versions and resolve it in the plan. Do not append a new version beside an obsolete kit handler. Identical handlers should appear only once.
 
 If provenance is missing, invalid, unavailable, or belongs to an interrupted install, do not guess ownership. Inventory the differences and have the person resolve them in the same plan. Keep the previous provenance until the complete approved merge is verified.
 
 ## 3. Select hooks and approve the plan
 
-Read the clone's `.claude/settings.json` and any target settings you will merge in full. Hooks run with the user's permissions. Only check jq and a POSIX shell when installing hooks; their absence does not block a core-only install. Do not install missing tools automatically. Resolve invalid existing JSON or an unknown hook structure in the plan before proposing a settings merge.
+Read the clone's `.claude/settings.json`, `.claude/hooks/*.sh`, any chosen `examples/hooks/*.sh` templates, and any target settings you will merge in full. Hooks run with the user's permissions. Only check jq and a POSIX shell when installing hooks; their absence does not block a core-only install. Do not install missing tools automatically. Resolve invalid existing JSON or an unknown hook structure in the plan before proposing a settings merge.
 
-| Hook | Keep when | Behavior and limits |
-|---|---|---|
-| PreToolUse | Claude Code with jq and a POSIX shell | Best-effort text guard for common destructive Bash spellings. Invalid command payloads or a missing parser block the call. |
-| PostToolUse: format | The project already has Biome | Formats project files after Edit/Write. Checks physical containment; skips file symlinks and node_modules. Directory symlinks within the project are allowed. |
-| PostToolUse: audit | npm and an npm lockfile are present | Runs `npm audit` after Edit/Write changes to a manifest/lockfile. It reports after the write; it cannot undo it. |
-| SessionStart | Claude Code | Prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise. |
-| Stop | The project has suitable local checks | A bounded verification reminder: runs tests/type checks, requests another turn on failure, and permits a blocked handoff on continuation. It does not certify success. |
+| Hook | Script | Keep when | Behavior and limits |
+|---|---|---|---|
+| PreToolUse | `.claude/hooks/guard-bash.sh` | Claude Code with jq and a POSIX shell | Best-effort per-segment guard for destructive git/rm/SQL spellings, `--no-verify`, and direct commits to `main`/`master`. Invalid payloads or missing parser block the call. |
+| PostToolUse: format | `.claude/hooks/format-biome.sh` | The project already has Biome | Formats project files after Edit/Write. Checks physical containment; skips file symlinks and node_modules. Directory symlinks within the project are allowed. |
+| PostToolUse: audit | `.claude/hooks/audit-npm.sh` | npm and an npm lockfile are present | Runs `npm audit` after Edit/Write changes to a manifest/lockfile. It reports after the write; it cannot undo it. |
+| SessionStart | `.claude/hooks/session-start.sh` | Claude Code | Prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise. |
+| Stop | `.claude/hooks/stop-verify.sh` | The project has suitable local checks | A bounded verification reminder: exits 0 if `jq` is absent or `stop_hook_active` is true, emits up to 30 lines of failure output, and permits a blocked handoff on continuation. It does not certify success. |
 
-Adapt format/audit/Stop commands to tools the project already uses, or omit them. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard.
+For non-npm stacks or secret scanning, adapt the tested templates in `examples/hooks/` (`python-verify.sh`, `go-verify.sh`, `rust-verify.sh`, `pnpm-audit.sh` with Yarn notes inside, `secret-scan.sh`) or omit the hook. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard. Optional starter companions (`.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`) may be installed for Claude Code when requested.
 
 The command filter is accident prevention, not a security boundary. It can block harmless quoted text and miss aliases, scripts, computed paths, or other shell syntax. Formatting checks also do not defend against concurrent filesystem changes or a malicious formatter. Use the harness's tool permissions and OS sandbox to limit filesystem, network, and command access. Hook configuration must not weaken those controls. Other harnesses rely on their own controls and CI.
 
@@ -72,7 +72,7 @@ Wait for approval of that concrete plan, unless the person has already approved 
 
 ## 4. Apply the approved merge
 
-Write the reference/license, core, and bridge as approved. Apply adapted settings last because changes can take effect during the session. Never briefly install the unadapted kit hooks. Keep any previous INSTALLED_FROM unchanged for now.
+Write the reference/license, core, bridge, optional companions, and `.claude/hooks/*.sh` scripts as approved. Apply adapted `.claude/settings.json` last because changes can take effect during the session. Never briefly install the unadapted kit hooks. Keep any previous INSTALLED_FROM unchanged for now.
 
 Compare the result with the approved diff. Approved replacements are expected; unapproved reformatting, deletion, or changes to other files are not. If a live formatter changes unrelated layout, restore that layout. Preserve pre-existing staged and unstaged changes.
 

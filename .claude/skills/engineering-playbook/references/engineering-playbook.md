@@ -1,6 +1,6 @@
 # Engineering Playbook
 
-**Version 2.0, November 2026.** Supersedes Engineering Playbook 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. Appendix B lists what changed. Git history carries the lineage.
+**Version 2.0, November 2026.** Supersedes Engineering Playbook 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. See `CHANGELOG.md` and Git history for version changes and upgrade notes.
 
 **Purpose.** How software gets specified, built, verified, and handed off in these repositories, whether the hands on the keyboard belong to a human or to an AI coding agent. This is the full reference. Agents load the distilled core (`AGENTS.md`) on every session and open this document when a section applies. Humans read this end to end once, then Parts 6 and 7 as needed.
 
@@ -13,7 +13,7 @@
 | Project specifics | The **Project** section at the end of `AGENTS.md` | Agents | Always |
 | Path-scoped rules | `.claude/rules/*.md` | Claude Code | Only when matching files are read |
 | Full reference | This document, wrapped as the `engineering-playbook` skill | Agents on demand, humans always | When invoked or pointed to |
-| Mechanical checks | `.claude/settings.json` hooks and CI | Machines | Configured events and builds |
+| Mechanical checks | `.claude/settings.json`, `.claude/hooks/*.sh`, and CI | Machines | Configured events and builds |
 
 **Rule.** If a rule can run as a hook or a CI check, it does not belong in prose. Every mechanical rule moved to a hook frees attention for the rules that need judgment.
 
@@ -106,6 +106,7 @@ Attended sessions meet the same conditions by pausing the step and asking.
 3. Close the loop yourself. Run verification without being asked.
 4. Invest in reusable verification. A fast feedback loop outranks the feature.
 5. Use the verification tools the project provides. They are listed in the Project section of `AGENTS.md`, not here.
+6. **Live-service safety.** Run verification against local, stubbed, or disposable environments first. Never run mutating probes against production. Confirm before running checks with side effects against staging or shared live services.
 
 **Checkpoints.**
 
@@ -168,6 +169,8 @@ A routine change (1.3) skips the reviewer. Self-review still applies.
 
 **Context budget.** Keep state in `tasks/` and git, not in chat history, so compaction or a fresh session loses nothing.
 
+**Parallel worktrees.** When concurrent sessions work in the same repository, give each one its own branch, worktree, and `tasks/<issue-or-task-id>/` folder. Rebase or merge deliberately rather than overwriting sibling work, and remove finished worktrees once merged.
+
 **Done conditions.** Every multi-step task needs a stated done condition the agent can recognize on its own. Define outcomes, not process.
 
 - Process-defined (bad): "Keep checking the logs until you find the error."
@@ -206,76 +209,60 @@ Add a rule to `tasks/lessons.md` only when the user confirms it applies to futur
 - **Packages are code changes.** Adding a dependency requires explicit approval. In unattended mode, a needed dependency is a stop condition (1.2). Every dependency you install is reviewed, pinned, and audited before commit. Prefer the standard library (2.5).
 - **Vet MCP servers and plugins like dependencies.** Publisher, permissions requested, pinned version.
 - **No destructive operations without explicit human confirmation:** force pushes, history rewrites, branch or tag deletion, recursive file deletion, dropping tables, deleting cloud resources. Confirm the operation and its target. In unattended mode these are stop conditions (1.2). Cleaning a verified, disposable build or cache directory inside the workspace needs no confirmation.
-- **Stay in scope.** Do not modify CI credentials, hook configuration, or agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`) unless the task is about them.
+- **Stay in scope.** Do not modify CI credentials, hook configuration, or agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`) unless the task is about them.
 
 ---
 
 ## Part 2: Code Standards
 
-Part 2 applies to humans and agents alike, with the caveat from 1.1: the existing codebase wins on style.
+Part 2 applies to greenfield code and explicit refactoring; the existing codebase wins on style (1.1). These are concrete, non-default thresholds and project defaults rather than general programming fundamentals.
 
 ### 2.1 Principles
 
-1. **Simplicity over cleverness.** Prefer clarity to novelty.
-2. **Build small, iterate fast.** Working code before optimized code.
-3. **Code for humans.** Readable by a junior engineer without scrolling to other files.
-4. **Prefer boring technology.** Stability over hype.
-5. **Automate consistency.** Linting, formatting, and tests run in hooks and CI, not in prose.
-6. **Standard library first.** Reach for a dependency only when the standard library would take more than twice the code.
-7. **Solve the problem generally.** Implement the actual logic. Never hard-code values or write code that only passes the given tests. Tests verify correctness; they do not define the solution.
+1. **Simplicity and boring technology.** Prefer clarity and proven tools over cleverness or novelty.
+2. **Code for humans.** Readable by a junior engineer without opening other files.
+3. **Automate consistency.** Linting, formatting, and tests run in hooks and CI, not in prose.
+4. **Standard library first.** Reach for a dependency only when the standard library would take more than twice the code.
+5. **Solve the problem generally.** Implement the actual logic. Never hard-code values or write code that only passes the given tests. Tests verify correctness; they do not define the solution.
 
 ### 2.2 Naming and shape
 
-- Descriptive names. Avoid `data`, `temp`, and single letters outside tight loops.
-- Functions of 40 lines or fewer with a single responsibility.
-- At most three levels of nesting. Use early returns.
-- Comments explain *why*, not *what*.
-- Document public APIs with usage examples.
-- Keep source files around 350 to 400 lines. Split by responsibility.
+- Functions of 40 lines or fewer with a single responsibility; source files around 350 to 400 lines, split by responsibility.
+- At most three levels of nesting; use early returns.
+- Comments explain *why*, not *what*; document public APIs with usage examples.
 
 ### 2.3 Types
 
 - Type annotations on every function signature, parameters and return types.
-- Strict compiler settings (`strict` in TypeScript, `mypy --strict` in Python).
-- Typed structures (interfaces, dataclasses, typed dicts) over untyped maps.
-- Type checking and static analysis run as part of verification (1.4).
-- No `any`, `object`, or other escape hatches without a justification comment.
+- Strict compiler settings (`strict` in TypeScript, `mypy --strict` in Python) checked during verification (1.4).
+- Typed structures (interfaces, dataclasses, typed dicts) over untyped maps; no `any`, `object`, or escape hatches without a justification comment.
 
 ### 2.4 Structure
 
-- Apply DRY only after two or more repetitions. Duplicate when it is clearer than abstracting.
-- YAGNI. Do not build for hypothetical futures.
-- Composition over inheritance.
-- No magic numbers. Named constants.
-- Inject dependencies (I/O, time, randomness) so tests can control them.
+- Apply DRY only after two or more repetitions; prefer clear duplication over premature abstraction.
+- YAGNI; favor composition over inheritance; name non-obvious constants.
+- Inject external dependencies (I/O, time, randomness) so unit tests control them deterministically.
 
 ### 2.5 Dependencies
 
-- Pin versions in lockfiles. No floating ranges in production.
+- Pin versions in lockfiles; no floating ranges in production.
 - Run `npm audit` or the ecosystem equivalent on every CI build, and in a hook when a manifest changes. Fail on high-severity findings. Never wire in a command that installs what it audits, such as `pip-audit -r`.
-- Add dependencies deliberately. Evaluate maintenance, license, and size.
-- Remove unused dependencies promptly.
-- Document why non-obvious dependencies exist.
+- Evaluate maintenance, license, and size before adding a package; document non-obvious additions and remove unused packages promptly.
 
 **Rule.** Agents can install packages autonomously. Every package added is the repository owner's responsibility. Review first, accept second.
 
 ### 2.6 Error handling
 
-- Fail fast with clear messages.
-- Never swallow exceptions.
-- Typed or custom errors for domain failures. Not-found, unauthorized, and validation-failed are different errors.
-- Log with context and without secrets.
-- Retry transient failures with exponential backoff. Circuit-break flaky dependencies.
-- Return meaningful error responses: status code, error type, human-readable message.
+- Fail fast with typed or custom domain errors (not-found, unauthorized, validation-failed); never swallow exceptions.
+- Log structured context without secrets; return status code, error type, and human-readable message at boundaries.
+- Retry transient external failures with exponential backoff and circuit-break flaky dependencies.
 
 ### 2.7 Application security
 
-- Validate and sanitize all external input.
-- Parameterized queries only. No SQL built by concatenation.
-- Least privilege for every credential, role, and token.
-- Never commit secrets. Rotate on a schedule and immediately on exposure.
+- Validate external input at system boundaries and use parameterized queries only.
+- Apply least privilege to every credential, role, and token; never commit secrets and rotate immediately on exposure.
 - Keep dependencies patched and scanned (2.5).
-- Interactive frontend elements are keyboard-accessible and meet the accessibility baseline.
+- Interactive frontend elements must be keyboard-accessible and meet the project's accessibility baseline.
 
 ---
 
@@ -483,9 +470,17 @@ Confirm before proceeding.
 
 ---
 
-## Part 7: Human Playbook: Claude Code Primitives
+## Part 7: Human Playbook: Agent Primitives
 
-Reusable building blocks: skills, rules, subagents, and hooks. If you do something more than once a day, it should be one of these, not a prompt you retype. Verified against the Claude Code documentation in September 2026; re-check when the docs change.
+Reusable building blocks: skills, path-scoped rules, memory files, subagents, and mechanical hooks. If you repeat an instruction more than once a day, turn it into one of these instead of retyping prompts. Claude Code file locations are shown below (verified December 2026; re-check harness docs as events such as `PreCompact` and `SubagentStop` evolve).
+
+| Primitive | Claude Code | Codex / OpenCode | Cursor | Antigravity / Gemini CLI |
+|---|---|---|---|---|
+| Always-on core | `CLAUDE.md` (`@AGENTS.md`) | `AGENTS.md` | `.cursor/rules/` or `AGENTS.md` | `AGENTS.md` / `GEMINI.md` |
+| On-demand skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/` or `AGENTS.md` pointer | Rules / commands | `.agents/skills/` or `AGENTS.md` pointer |
+| Path-scoped rules | `.claude/rules/*.md` | Directory `AGENTS.md` | `.cursor/rules/*.mdc` | Workspace rules |
+| Subagents | `.claude/agents/*.md` | Subagent config / harness runner | Subagent / task runner | Built-in / custom subagents |
+| Mechanical checks | `.claude/settings.json` + `.claude/hooks/*.sh` | Harness sandbox + CI / Git hooks | Harness permissions + CI | Sandbox + CI / Git hooks |
 
 ### 7.1 Skills (`.claude/skills/<name>/SKILL.md`)
 
@@ -493,7 +488,7 @@ Skills cover both short repeatable actions and complex multi-step workflows. **C
 
 Skills are folders. Put long reference material in `references/`, helpers in `scripts/`, samples in `examples/`. The body of `SKILL.md` stays short and points to those files so they load only when needed.
 
-This playbook ships as the `engineering-playbook` skill (`/engineering-playbook`). Companion skills: `/qspec` (generate a spec), `/qcheck` (skeptical review), `/tdd` (start a red/green/refactor cycle).
+This kit ships `engineering-playbook` (`/engineering-playbook`) plus two starter companion skills: `/qspec` (draft a high-risk spec) and `/qcheck` (run a skeptical review). Projects can add their own skills (for example `/tdd` or `/deploy`) using the same folder layout.
 
 **Skill design rules**
 
@@ -539,18 +534,18 @@ Review only. Report findings tagged BLOCKING, IMPORTANT, or NIT. Do not edit fil
 - Set `isolation: worktree` on any agent that modifies files.
 - `model` accepts aliases (`haiku`, `sonnet`, `opus`), a full model ID, or `inherit`. Use the cheapest model that does the job: `haiku` for read-only analysis, larger models for architecture reasoning.
 - Subagents return concise summaries, not raw output.
-- Standard agents: `build-validator`, `code-simplifier`, `security-reviewer`, `tdd-enforcer`, `verify-app`.
+- This kit ships one read-only starter reviewer: `code-reviewer` (`.claude/agents/code-reviewer.md`). Optional project-specific agents you can build include `build-validator`, `code-simplifier`, `security-reviewer`, `tdd-enforcer`, and `verify-app`.
 
 ### 7.5 Hooks (`.claude/settings.json`)
 
-The kit's `.claude/settings.json` is the canonical hook implementation, covered by `tests/test_hooks.sh`. Read and adapt that file using the kit's `INSTALL.md`; do not copy a second implementation from a tutorial. Review hook commands before enabling them, because they run with your permissions.
+The kit's `.claude/settings.json` and `.claude/hooks/*.sh` scripts are the canonical hook implementation, covered by `tests/test_hooks.sh`. Read and adapt those files using the kit's `INSTALL.md` (and multi-stack templates in `examples/hooks/`); do not copy a second implementation from a tutorial. Review hook scripts before enabling them, because they run with your permissions.
 
 - Hooks receive a **JSON payload on stdin**. Read fields with `jq`, for example `jq -r '.tool_input.file_path'`. There is no `$CLAUDE_FILE_PATH` variable. `$CLAUDE_PROJECT_DIR` is available.
 - **Exit code 2 means something different for each event.** On `PreToolUse` it blocks the call and shows stderr to the model. On `Stop` it sends the agent back to work with that stderr. On `PostToolUse` the tool already ran, so the model sees the stderr and nothing is blocked. On `SessionStart` only the user sees it. Check the docs for any other event. Exit 0 continues. Other non-zero codes log an error and continue.
-- The `PreToolUse` destructive-command filter is best effort. It recognizes common spellings, not arbitrary shell programs; aliases, scripts, and constructed commands can evade it. Harness permissions and sandboxing are the security boundary. Keep human approval for destructive operations (1.9).
-- `PostToolUse` runs installed format/audit tools. It cannot undo the tool call that already happened.
-- `SessionStart` prints `tasks/lessons.md` and lists each task's `todo.md` on startup, resume, and compaction. The agent opens the notes for its own task. Hook command text need not be loaded by the agent, but hook output uses context: lessons, Git state, and diagnostics all count. Keep `tasks/lessons.md` concise.
-- `Stop` is a bounded verification reminder. A failure requests one continuation; `stop_hook_active` then skips another check to prevent loops. A blocked handoff is not successful completion: report unresolved failures using 1.6. Passing this hook does not prove that every required check ran.
+- The `PreToolUse` guard (`.claude/hooks/guard-bash.sh`) is best effort. It parses command segments for common destructive git/rm/SQL spellings, `--no-verify` bypasses, and direct commits to `main`/`master`; aliases, scripts, and constructed commands can still evade it. Harness permissions and sandboxing are the security boundary. Keep human approval for destructive operations (1.9).
+- `PostToolUse` (`format-biome.sh`, `audit-npm.sh`) runs installed format and audit tools. It cannot undo the tool call that already happened.
+- `SessionStart` (`session-start.sh`) prints `tasks/lessons.md` and lists each task's `todo.md` on startup, resume, and compaction. The agent opens the notes for its own task. Hook script text need not be loaded by the agent, but hook output uses context: lessons, Git state, and diagnostics all count. Keep `tasks/lessons.md` concise.
+- `Stop` (`stop-verify.sh`) is a bounded verification reminder. It exits 0 immediately if `jq` is absent or `stop_hook_active` is true to prevent loops, and emits bounded failure output (last 30 lines) when requesting one continuation. A blocked handoff is not successful completion: report unresolved failures using 1.6. Passing this hook does not prove that every required check ran.
 
 **Rule.** Automate mechanical checks where possible. Document each check's limits and retain CI and human review for what it cannot establish.
 
@@ -613,33 +608,6 @@ The kit's `.claude/settings.json` is the canonical hook implementation, covered 
 - Model-specific behavior notes hard-coded into permanent documents.
 
 ---
-
-## Appendix A: What changed from Code Standards v14
-
-- **Renamed** to Engineering Playbook and reset to v1.0. The old title described linting and naming; the document is about how work gets specified, built, verified, and handed off.
-- **Split by audience.** Parts 1 through 5 and 8 address agents. Parts 6 and 7 address humans; agents open only needed or explicitly referenced sections.
-- **New always-on core.** `AGENTS.md` carries the distilled rules for any harness. `CLAUDE.md` imports it with `@AGENTS.md` and adds Claude-only notes.
-- **Unattended mode** (1.2) with explicit stop conditions. Approval gates in v14 assumed a human was present.
-- **Agent security** (1.9): untrusted content, secrets in context, MCP and plugin vetting, destructive operations, scope of instruction files.
-- **Stale technical items corrected.** `$CLAUDE_FILE_PATH` replaced with stdin JSON and `jq`. `.claude/commands/` marked legacy; commands merged into skills. `.claude/rules/` added. Hook exit codes documented. `SessionStart` with `compact` matcher for re-injection. `model` frontmatter values updated.
-- **Model-specific guidance removed.** References to a particular model's literalness and orchestration behavior are gone, replaced by a standing rule to keep such notes out of permanent documents.
-- **Environment-specific tooling moved** to the Project section of `AGENTS.md`.
-- **De-duplicated.** TDD lives in Part 3, spec workflow in 1.3, the `tasks/` files in 1.6, "solve the problem generally" in 2.1. Other sections point rather than repeat.
-- **Test-run cadence made realistic.** Affected checks after each change, full applicable suite before commit, with a bounded Stop reminder.
-- **Added:** flaky-test rule, independent review before PR, `tasks/` lifecycle, [Team] tags on rules that only apply with other reviewers.
-- **Removed** the four em dashes. The style guide would like that noted.
-
-## Appendix B: What changed in 2.0
-
-- **The always-on core is policy only.** `AGENTS.md` dropped code-craft, test-style, and size rules that current models follow by default or that hooks and linters enforce. Parts 2 and 3 keep them as on-demand reference.
-- **Process scales with risk, not size.** The five-condition trivial test is gone. A change is high-risk when it can lose data or touches an interface, schema, auth, secrets, payments, permissions, infrastructure, CI, or dependencies (1.3). Specs, independent review, and the Definition of Done apply to high-risk work.
-- **Unattended authority is explicit.** An unattended run may commit, push to the task branch, and open a PR. Merging, auto-merge, releases, and deploys need separate authorization (1.2).
-- **Stop conditions pause a step.** The trigger is two unsuccessful approaches to one blocker or three failures of one gate. Independent work continues (1.2).
-- **Task files live in per-task folders.** `tasks/<issue-or-task-id>/spec.md` and `todo.md` replace the root files, so parallel sessions don't overwrite each other. `tasks/lessons.md` stays at the root (1.6).
-- **Lessons need the user's confirmation.** Unattended runs propose them in the PR (1.7).
-- **Dependencies need explicit approval** (1.9), and data-loss changes need a confirmed recovery plan (1.3).
-- **Test-first is unchanged.** Every change to executable behavior still gets a red and a green run (3.1).
-- **Upgrading from 1.0.** Move a root-level spec or todo file into its task's folder. The `SessionStart` hook prints `tasks/lessons.md` and lists per-task notes; it no longer prints root-level task files.
 
 > Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.
 >

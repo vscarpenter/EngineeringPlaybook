@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "block() { echo \"Blocked: $1 Ask a human for explicit confirmation (AGENTS.md, Security).\" >&2; exit 2; }; command -v jq >/dev/null 2>&1 || block 'jq is required to check commands.'; command -v grep >/dev/null 2>&1 || block 'grep is required to check commands.'; matches() { printf '%s\\n' \"$cmd\" | grep -Eiq \"$1\"; guard_status=$?; case \"$guard_status\" in 0) return 0;; 1) return 1;; *) block 'The command matcher failed.';; esac; }; cmd=$(jq -ers 'if length == 1 then .[0].tool_input.command else null end | select(type == \"string\" and test(\"[^[:space:]]\") and (contains(\"\\u0000\") | not)) | gsub(\"[\\u0027\\u0022]\"; \"\") | gsub(\"[[:space:]]+\"; \" \")' 2>/dev/null) || block 'Invalid Bash hook input.'; guard_git='(^|[[:space:];&|/])git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+'; if matches \"${guard_git}(push[[:space:]]+([^;&|]*[[:space:]])?(--force[^[:space:];&|]*|--delete|--mirror|-[[:alpha:]]*[fd][[:alpha:]]*|[+:][^[:space:];&|]+)([[:space:];&|]|$)|branch[[:space:]]+([^;&|]*[[:space:]])?(--delete|-[[:alpha:]]*d[[:alpha:]]*)([[:space:];&|]|$)|reset[[:space:]]+([^;&|]*[[:space:]])?--hard([[:space:];&|]|$))|(^|[^[:alnum:]_])drop[[:space:]]+(table|database)([[:space:];]|$)\"; then block 'Destructive command.'; fi; if matches '(^|[[:space:];&|/])rm[[:space:]]+([^;&|]*[[:space:]])?(-[[:alpha:]]*r[[:alpha:]]*|--recursive)([[:space:];&|]|$)' && matches '(^|[[:space:];&|/])rm[[:space:]]+([^;&|]*[[:space:]])?(/+[*]?|~/?[*]?|\\$HOME/?[*]?|\\$\\{HOME\\}/?[*]?)([[:space:];&|]|$)'; then block 'Recursive root or home deletion.'; fi; exit 0"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\" ] || { echo 'Blocked: .claude/hooks/guard-bash.sh is missing. Ask a human for explicit confirmation (AGENTS.md, Protected actions).' >&2; exit 2; }; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\""
           }
         ]
       }
@@ -17,11 +17,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -ers 'if length == 1 then .[0].tool_input.file_path else null end | select(type == \"string\" and length > 0 and (contains(\"\\u0000\") | not)) | . + \"/\"' 2>/dev/null) || exit 0; f=${f%/}; p=\"${CLAUDE_PROJECT_DIR%/}\"; [ -n \"$p\" ] && cd -P \"$p\" || exit 0; p=$(pwd -P && printf /) || exit 0; p=${p%?/}; case \"$f\" in /*) ;; *) exit 0;; esac; case \"$f\" in */../*|*/..|*/node_modules/*) exit 0;; esac; [ ! -L \"$f\" ] && [ -f \"$f\" ] || exit 0; d=$(CDPATH= cd -P \"${f%/*}\" 2>/dev/null && pwd -P && printf /) || exit 0; d=${d%?/}; case \"$d/\" in \"$p/\"*) ;; *) exit 0;; esac; f=\"$d/${f##*/}\"; case \"$f\" in */node_modules/*) exit 0;; esac; b=node_modules/.bin/biome; [ -x \"$b\" ] && \"$b\" format --write \"$f\" >/dev/null 2>&1; true"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-biome.sh\" ] || exit 0; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-biome.sh\""
           },
           {
             "type": "command",
-            "command": "f=$(jq -ers 'if length == 1 then .[0].tool_input.file_path else null end | select(type == \"string\" and length > 0 and (contains(\"\\u0000\") | not)) | . + \"/\"' 2>/dev/null) || exit 0; f=${f%/}; p=\"${CLAUDE_PROJECT_DIR%/}\"; [ -n \"$p\" ] && cd -P \"$p\" || exit 0; p=$(pwd -P && printf /) || exit 0; p=${p%?/}; case \"$f\" in /*) ;; *) exit 0;; esac; case \"$f\" in */../*|*/..|*/node_modules/*) exit 0;; esac; [ ! -L \"$f\" ] && [ -f \"$f\" ] || exit 0; d=$(CDPATH= cd -P \"${f%/*}\" 2>/dev/null && pwd -P && printf /) || exit 0; d=${d%?/}; case \"$d/\" in \"$p/\"*) ;; *) exit 0;; esac; f=\"$d/${f##*/}\"; case \"$f\" in */node_modules/*) exit 0;; esac; case \"${f##*/}\" in package.json|package-lock.json|npm-shrinkwrap.json) ;; *) exit 0;; esac; [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ] || exit 0; command -v npm >/dev/null || exit 0; npm audit --audit-level=high >&2 || { echo 'npm audit failed or found issues. Resolve them before continuing.' >&2; exit 2; }; true"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-npm.sh\" ] || exit 0; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-npm.sh\""
           }
         ]
       }
@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && cd \"$CLAUDE_PROJECT_DIR\" || exit 0; [ -f tasks/lessons.md ] && echo '## tasks/lessons.md' && cat tasks/lessons.md; for f in tasks/*/todo.md; do [ -f \"$f\" ] && printf 'Task notes: %s\\n' \"$f\"; done; git log --oneline -5 2>/dev/null; true"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\" ] || exit 0; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
           }
         ]
       }
@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"$(jq -r '.stop_hook_active // false')\" = 'true' ]; then exit 0; fi; p=\"${CLAUDE_PROJECT_DIR%/}\"; [ -n \"$p\" ] && cd \"$p\" || exit 0; [ -f package.json ] && command -v npm >/dev/null || exit 0; fail() { echo \"$1 Fix it before ending the session (AGENTS.md, handoff).\" >&2; exit 2; }; t=$(jq -r '.scripts.test // empty' package.json 2>/dev/null) || fail 'package.json does not parse.'; case \"$t\" in ''|*'no test specified'*) exit 0;; esac; npm test >/dev/null 2>&1 || fail 'The test suite is failing.'; tsc=node_modules/.bin/tsc; if [ -f tsconfig.json ] && [ -x \"$tsc\" ]; then \"$tsc\" --noEmit >/dev/null 2>&1 || fail 'The type check is failing.'; fi; true"
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.sh\" ] || exit 0; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.sh\""
           }
         ]
       }

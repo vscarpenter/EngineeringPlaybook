@@ -2,6 +2,8 @@
 
 from pathlib import Path
 from html import unescape
+from html.parser import HTMLParser
+import json
 import re
 import unittest
 
@@ -13,7 +15,12 @@ ROUTER = ROOT / ".claude/skills/engineering-playbook/SKILL.md"
 BRIDGE = ROOT / "CLAUDE.md"
 EXPLAINER = ROOT / "docs/explainer.html"
 README = ROOT / "README.md"
+SETTINGS = ROOT / ".claude/settings.json"
+HOOKS_DIR = ROOT / ".claude/hooks"
+LESSONS = ROOT / "tasks/lessons.md"
 CORE_WORD_BUDGET = 1050
+LESSONS_LINE_BUDGET = 35
+LESSONS_WORD_BUDGET = 500
 
 
 def read(path: Path) -> str:
@@ -315,6 +322,242 @@ class DocumentContracts(unittest.TestCase):
                 mode = section(read(path), heading)
                 self.assertRegex(mode, r"[Mm]erging, enabling auto-merge, releasing, deploying")
                 self.assertIn("separate authorization", mode)
+
+    def test_core_playbook_pointers_resolve_to_reference_headings(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        parts = set(re.findall(r"^## (Part \d+):", reference, re.MULTILINE))
+        pointers = re.findall(r"Playbook (Part \d+|\d+\.\d+)", read(CORE))
+        self.assertTrue(pointers)
+        for target in pointers:
+            with self.subTest(target=target):
+                if target.startswith("Part "):
+                    self.assertIn(target, parts)
+                else:
+                    self.assertIn(target, subsections)
+
+    def test_reference_cross_references_resolve_to_headings(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        cited = set(re.findall(r"\((\d+\.\d+)\)", reference))
+        self.assertTrue(cited)
+        self.assertEqual(cited - subsections, set())
+
+    def test_hook_agents_citations_match_core_headings(self) -> None:
+        headings = set(re.findall(r"^## (.+)$", read(CORE), re.MULTILINE))
+        sources = [("settings.json", read(SETTINGS))]
+        for directory in (HOOKS_DIR, ROOT / "examples/hooks"):
+            if directory.is_dir():
+                for p in sorted(directory.glob("*.sh")):
+                    sources.append((str(p.relative_to(ROOT)), read(p)))
+        citations = []
+        for name, src in sources:
+            for cited in re.findall(r"\(AGENTS\.md, ([^)]+)\)", src):
+                citations.append((name, cited))
+        self.assertTrue(citations, "Expected at least one AGENTS.md citation in hooks")
+        for name, cited in citations:
+            with self.subTest(source=name, cited=cited):
+                self.assertIn(cited, headings)
+                if name.endswith("verify.sh"):
+                    self.assertEqual(cited, "Verification and review")
+
+    def test_skill_router_targets_exist_in_reference(self) -> None:
+        reference = read(REFERENCE)
+        subsections = set(re.findall(r"^### (\d+\.\d+) ", reference, re.MULTILINE))
+        parts = set(re.findall(r"^## (Part \d+):", reference, re.MULTILINE))
+        rows = re.findall(r"^\| [^|]+ \| ([^|]+) \|$", read(ROUTER), re.MULTILINE)
+        targets = [r.strip() for r in rows if r.strip() not in ("Section", "---")]
+        self.assertTrue(targets)
+        for target in targets:
+            with self.subTest(target=target):
+                m_sub = re.match(r"^(\d+\.\d+)\b", target)
+                m_part = re.match(r"^(Part \d+)\b", target)
+                if m_sub:
+                    self.assertIn(m_sub.group(1), subsections)
+                elif m_part:
+                    self.assertIn(m_part.group(1), parts)
+                else:
+                    self.fail(f"Unrecognized router target: {target}")
+
+    def test_explainer_spine_matches_reference_structure(self) -> None:
+        reference = read(REFERENCE)
+        ref_parts = re.findall(r"^## (Part \d+):", reference, re.MULTILINE)
+        ref_appendices = re.findall(r"^## (Appendix [A-Z]):", reference, re.MULTILINE)
+        spine = re.findall(r'<span class="seg-label">([^<]+)</span>', read(EXPLAINER))
+        spine_parts = [m.group(1) for label in spine if (m := re.match(r"^(Part \d+)\b", label))]
+        spine_appendices = [m.group(1) for label in spine if (m := re.match(r"^(Appendix [A-Z])\b", label))]
+        self.assertEqual(spine_parts, ref_parts)
+        self.assertEqual(spine_appendices, ref_appendices)
+
+    def test_markdown_relative_links_resolve(self) -> None:
+        docs = [
+            README,
+            ROOT / "INSTALL.md",
+            ROOT / "CONTRIBUTING.md",
+            ROOT / "CHANGELOG.md",
+            CORE,
+            BRIDGE,
+            ROUTER,
+            REFERENCE,
+            ROOT / ".claude/skills/qspec/SKILL.md",
+            ROOT / ".claude/skills/qcheck/SKILL.md",
+            *sorted((ROOT / "examples").glob("*.md")),
+        ]
+        for doc in docs:
+            if not doc.exists():
+                continue
+            text = read(doc)
+            for label, href in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", text):
+                if href.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                target = href.split("#", 1)[0]
+                if not target:
+                    continue
+                resolved = (doc.parent / target).resolve()
+                with self.subTest(doc=str(doc.relative_to(ROOT)), href=href):
+                    self.assertTrue(resolved.exists(), f"Broken link [{label}]({href}) in {doc.name}")
+
+    def test_explainer_html_parses_cleanly_and_has_accessible_theme_toggle(self) -> None:
+        page = read(EXPLAINER)
+
+        class BalanceChecker(HTMLParser):
+            void = {
+                "area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "param", "source", "track", "wbr",
+            }
+
+            def __init__(self) -> None:
+                super().__init__()
+                self.stack: list[str] = []
+                self.errors: list[str] = []
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                if tag not in self.void:
+                    self.stack.append(tag)
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in self.void:
+                    return
+                if not self.stack or self.stack[-1] != tag:
+                    self.errors.append(f"Mismatched </{tag}> (stack tail: {self.stack[-3:]})")
+                else:
+                    self.stack.pop()
+
+        checker = BalanceChecker()
+        checker.feed(page)
+        self.assertEqual(checker.errors, [])
+        self.assertEqual(checker.stack, [])
+        if 'data-theme="dark"' in page:
+            scripts = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
+            self.assertGreaterEqual(len(scripts), 1)
+            combined_js = "\n".join(scripts)
+            self.assertIn("data-theme", combined_js, "Dead data-theme CSS with no JS controller")
+            self.assertIn("themeBtn.hidden = false", combined_js, "Theme toggle controller must unhide button")
+            btn = re.search(r'<button\b[^>]*id="theme-toggle"[^>]*>', page)
+            self.assertIsNotNone(btn)
+            self.assertIn("hidden", btn.group(0), "Theme toggle should stay hidden without JS")
+            self.assertNotIn("aria-label=", btn.group(0), "Static aria-label hides current theme text")
+
+    def test_lessons_stays_within_one_screen_budget(self) -> None:
+        lessons = read(LESSONS)
+        self.assertLessEqual(len(lessons.splitlines()), LESSONS_LINE_BUDGET)
+        self.assertLessEqual(len(lessons.split()), LESSONS_WORD_BUDGET)
+
+    def test_readme_summary_covers_pasted_text_and_verification_steps(self) -> None:
+        table = section(read(README), "How it works")
+        self.assertRegex(table, r"[Pp]asted text")
+        self.assertRegex(table, r"verification steps")
+
+    def test_core_reaches_part_4_test_quality_and_lessons(self) -> None:
+        core = read(CORE)
+        self.assertIn("Playbook Part 4", core)
+        self.assertIn("Playbook 3.2", core)
+        self.assertIn("Playbook 1.7", core)
+        self.assertRegex(core, r"SKILL\.md|table of contents|reference")
+
+    def test_core_preserves_reconciled_v2_policy_rules(self) -> None:
+        core = read(CORE)
+        self.assertRegex(core, r"beyond the ticket|beyond scope")
+        self.assertRegex(core, r"Never widen scope|widen scope to unblock")
+        self.assertRegex(core, r"MCP|plugins")
+        self.assertRegex(core, r"BLOCKING.*evidence|evidence.*BLOCKING")
+
+    def test_skill_router_covers_all_part_1_sections(self) -> None:
+        table = read(ROUTER).split("## Gotchas", 1)[0]
+        for sec in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
+            with self.subTest(section=sec):
+                self.assertIn(sec, table)
+
+    def test_changelog_holds_release_history_outside_reference(self) -> None:
+        changelog = ROOT / "CHANGELOG.md"
+        self.assertTrue(changelog.exists(), "CHANGELOG.md missing")
+        notes = read(changelog)
+        self.assertIn("2.0", notes)
+        self.assertIn("1.0", notes)
+        reference = read(REFERENCE)
+        self.assertNotIn("## Appendix A:", reference)
+        self.assertNotIn("## Appendix B:", reference)
+        self.assertIn("CHANGELOG.md", reference)
+
+    def test_reference_covers_worktree_coordination_and_multi_harness_primitives(self) -> None:
+        reference = read(REFERENCE)
+        self.assertRegex(section(reference, "1.6 Context, commits, and handoff"), r"worktree")
+        self.assertRegex(section(reference, "1.4 Verification first"), r"staging|live service|production")
+        part7 = section(reference, "Part 7: Human Playbook: Agent Primitives")
+        self.assertRegex(part7, r"Codex|Cursor|harness")
+
+    def test_shipped_code_reviewer_subagent_is_read_only(self) -> None:
+        agent_path = ROOT / ".claude/agents/code-reviewer.md"
+        self.assertTrue(agent_path.exists(), "Missing .claude/agents/code-reviewer.md")
+        content = read(agent_path)
+        tools = re.search(r"^tools:\s*(.+)$", content, re.MULTILINE)
+        self.assertIsNotNone(tools)
+        self.assertEqual({t.strip() for t in tools.group(1).split(",")}, {"Read", "Grep", "Glob"})
+        for tag in ("BLOCKING", "IMPORTANT", "NIT"):
+            self.assertIn(tag, content)
+        self.assertRegex(content, r"[Dd]o not (?:edit|rewrite|modify)")
+
+    def test_starter_companion_skills_exist_and_route_cleanly(self) -> None:
+        for name, expected_ref in (("qspec", "1.3"), ("qcheck", "6.2")):
+            skill = ROOT / f".claude/skills/{name}/SKILL.md"
+            with self.subTest(skill=name):
+                self.assertTrue(skill.exists(), f"Missing {skill}")
+                text = read(skill)
+                self.assertRegex(text, re.compile(rf"^name:\s*{name}$", re.MULTILINE), "Missing frontmatter name")
+                self.assertRegex(text, re.compile(r"^description:\s*.+$", re.MULTILINE))
+                self.assertIn(expected_ref, text)
+
+    def test_worked_examples_exist_and_follow_playbook_templates(self) -> None:
+        checks = {
+            "examples/project-section.md": ("## Project", "Test"),
+            "examples/spec.md": ("## Goal", "## Out of Scope", "## Acceptance Criteria"),
+            "examples/todo.md": ("Red", "Green", "## Resuming From Here"),
+            "examples/adr.md": ("Status", "Context", "Decision", "Consequences", "Alternatives"),
+        }
+        for rel, required in checks.items():
+            path = ROOT / rel
+            with self.subTest(path=rel):
+                self.assertTrue(path.exists(), f"Missing {rel}")
+                text = read(path)
+                for token in required:
+                    self.assertIn(token, text)
+
+    def test_pages_workflow_uses_pinned_actions(self) -> None:
+        wf = ROOT / ".github/workflows/pages.yml"
+        self.assertTrue(wf.exists(), "Missing .github/workflows/pages.yml")
+        text = read(wf)
+        uses = re.findall(r"uses:\s*([^\s]+)", text)
+        self.assertTrue(uses)
+        for action in uses:
+            self.assertRegex(action, r"@[0-9a-f]{40}$", f"Action not pinned to commit SHA: {action}")
+
+    def test_ci_whitespace_check_inspects_committed_tree_not_clean_worktree(self) -> None:
+        wf = read(ROOT / ".github/workflows/hook-tests.yml")
+        self.assertIn("git diff --check", wf)
+        self.assertNotRegex(wf, re.compile(r"^\s*run:\s*git diff --check\s*$", re.MULTILINE))
+        self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+        self.assertIn("BASE_SHA:", wf)
+        self.assertNotIn('git diff --check "${{', wf)
 
 
 if __name__ == "__main__":

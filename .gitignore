@@ -13,9 +13,6 @@
 .claude/worktrees/
 CLAUDE.local.md
 
-# Output from local analysis tooling
-.blume/
-
 # Nothing here reads an env file. This keeps one from going public by accident.
 .env
 .env.*

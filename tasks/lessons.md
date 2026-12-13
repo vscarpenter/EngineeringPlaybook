@@ -1,61 +1,20 @@
 # Lessons
 
-Corrections and gotchas for this repository. Prune when it grows past a screen.
+Confirmed non-automatable gotchas for this repository. Prune when it grows past a screen. (Checks enforced by `tests/` do not live here; frontend rules live in `.claude/rules/explainer.md`.)
 
-## Tooling
+## Hooks and testing
 
-- A bare `npx <name>` runs whatever package owns that name on npm. `npx biome` fetched an unrelated `biome@0.3.3`, and the hook's `|| true` hid it. Use the project-installed executable in hooks; never download a missing tool.
-- Claude Code normally picks up hook edits through its file watcher, with no restart. Check the current docs before stating how the harness behaves.
-- Exit code 2 blocks only where the event can block. On `PostToolUse` the tool already ran, so exit 2 shows stderr to the model and blocks nothing.
-- In shell, `a && b || true` swallows a failure of `b`. An earlier Stop hook swallowed type errors this way; the current regression test requires exit 2. Handle failure explicitly.
-- The `PreToolUse` hook matches normalized command text. A Bash command that only mentions a blocked phrase, even inside quotes, gets blocked.
-- macOS `/usr/bin/tidy` dates from 2006 and rejects HTML5 elements. Validate HTML with a parser check, not with `tidy`.
-- Pipe command output. Do not write temp files to `/tmp` and delete them. Use the session scratchpad when a file is needed.
+- Read a tool's security model before wiring it into a hook. Never wire a command that downloads packages or executes build code on audit (for example `npx` or `pip-audit -r`).
+- After changing a hook, mutate it on a copy and run `tests/test_hooks.sh` (`SETTINGS=<copy>` / `HOOKS_DIR=<copy>`) across `sh`, `bash`, and `dash`. A guard no mutation breaks has no test.
+- Log each stubbed argument in its own brackets (`[$arg]`) so missing quotes fail tests.
+- Check `git diff --numstat` after editing `.claude/settings.json` in case a live formatter rewrote layout; `jq --indent 2 .` restores it.
+- Exit code 2 blocks only on events that can block (`PreToolUse`, `Stop`); on `PostToolUse` the edit already happened and stderr is feedback only.
 
-## Hooks
+## Editing the kit and guides
 
-- A hook should act only on tools and inputs that are already present. Call `node_modules/.bin/<tool>`, never `npx <tool>`. Check that a lockfile or a config exists before running the tool that needs it.
-- Pick the tool from the file that changed, not from which manifests exist. The old audit hook ran `npm audit` when a Python requirements file changed.
-- Test a hook with stub tools on `PATH` that log every call. Then a test can assert that something never ran, which an exit code cannot show.
-- Read a tool's security model before wiring it into a hook. `pip-audit -r <file>` is "functionally equivalent to `pip install -r`", so it downloads and builds what it audits. A fix that made the audit correct also made it execute code on every manifest edit.
-- A stub that logs `$*` flattens its arguments, so a test passes with the quotes removed. Log each argument in its own brackets, then mutate the hook and watch a test fail.
-- `cd ""` succeeds. Test that a variable is set before using it as a directory.
-- `jq -e` exits non-zero for a missing key and for invalid JSON alike. A guard built on it treats a broken file as an absent setting. Read the value with `jq -r '... // empty'` and handle a jq failure on its own.
-- A prefix match such as `"$p"/*` is text. A path with a `..` step passes it and leaves the folder. Reject `..` steps as well.
-- After fixing a hook, mutate it on a copy and run the tests with `SETTINGS=<copy>`. A guard that no mutation can break has no test.
-- Match a file by its base name, `${f##*/}`. `*package.json` also matches `my-package.json` and everything under `node_modules/`.
-- Biome finds its config from the working directory, and Claude's working directory follows its last `cd`. A format hook has to `cd` to the project root and skip files outside it.
-- `bash tests/test_hooks.sh` before and after any change to `.claude/settings.json`. `HOOK_SH=dash` runs the hooks under another shell, and `SETTINGS=<file>` tests another settings file.
-- A live format hook rewrites the file you just edited. After editing `settings.json`, check `git diff --numstat`. `jq --indent 2 .` restores the layout.
-
-## Editing the kit
-
-- Keep the explainer's semantic structure and checklist aligned with the rules. Do not freeze source line counts to preserve a drawing.
-- The page's Definition of Done list quotes Part 5 word for word. A new checkbox in Part 5 needs the same item on the page.
-- A read-only tool list must exclude writable shells, or require an enforced read-only filesystem. A prose instruction alone does not remove write capability.
+- Presence tests pass under contradiction. Verify cross-section claims, pointer targets, and instruction order with independent review.
 - Give a reviewer the owner's words and the spec, never your own summary. A reviewer handed the author's framing reviews the framing.
-- A pointer such as "(1.2)" is a claim about what that section says. Before citing a closed list, check the list carries the item. A heading that exists is not enough.
-- `AGENTS.md` tells agents to open the reference only when a line points there. A rule in the core file with no "Playbook N.N" pointer hides its own detail.
-- When a spec excludes an edit, check the exclusion against the approved design, not against the edit count quoted at approval. A count is an estimate. The design is the contract.
-- Presence tests pass under contradiction. Check cross-section claims and instruction order, then dry-run guides in fixtures and use independent review for ambiguity.
-- Appending a clause to a long existing sentence makes it longer. Add a new short sentence.
-
-## Writing instructions for other people's agents
-
-- Test an install guide by having a fresh agent follow it in a fixture repository. The first dry run found 18 problems that 9 passing checks missed.
-- An approval gate covers only what comes after it. Check everything an agent can do before the gate: running commands, not only writing files. A stranger's manifest can hold a deploy or a publish.
-- A URL handed to an agent can arrive as a summary, because fetch tools often pass the page through a small model. Tell the agent to clone and read the file.
-- Plan first, ask once, write once. A gate placed between two edits approves a file that never lands.
-- Rewriting a guide after its dry run voids the dry run. Run it again on the final text.
-- Build traps into fixtures: a declared tool that is not installed, a `deploy` script that leaves a marker, a symlinked `CLAUDE.md`, a settings file that needs a JSON comma.
-- A subagent runs under this project's hooks, even when it works in another folder. The Biome hook reformatted a fixture's JSON to tabs.
-- A word-match test needs word boundaries. "overwrite" matched a search for the "Write" step.
-
-## Front end
-
-- Never put bare text beside an element inside a grid container. Each becomes its own grid item, and the text lands in the narrow column. Position the marker, or wrap the content.
-- Besley's tabular zero ignores the weight axis. Drop `tabular-nums` where a "0" appears in Besley.
-- Native `scroll-target-group` maps the end of a page proportionally, so short final sections light up early. Use an `IntersectionObserver` on the viewport's middle band.
-- A scroll-scrubbed animation can rest half finished. For a mark or reveal, trigger a timed animation once on entry.
-- Anything drawn with `background` vanishes under `forced-colors: active`. Check figures and selected states, not only text.
-- Automated Chrome windows throttle frames. A mid-animation screenshot is not proof of a stuck animation. Capture again without scrolling.
+- Test install or upgrade guide edits with a fresh-agent dry run against clean and previously configured fixture repositories; rewriting after a dry run voids it.
+- An approval gate covers only what runs after it. Check everything an agent can execute before the gate, not only file writes.
+- A subagent runs under this repository's hooks even when working in a fixture directory.
+- Append a short new sentence rather than lengthening an already long rule sentence.

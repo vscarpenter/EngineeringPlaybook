@@ -1,0 +1,51 @@
+name: Deploy explainer to GitHub Pages
+
+# Publishes docs/explainer.html when GitHub Pages (Actions source) is enabled.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/explainer.html
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy explainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Pinned to commit SHA (v7.0.1)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # Pinned to commit SHA (v5.0.0)
+      - uses: actions/configure-pages@983d7736fa8999354cef77cff4978e5f23dd7744
+
+      - name: Stage explainer site
+        run: |
+          mkdir -p _site
+          cp docs/explainer.html _site/index.html
+          cp docs/explainer.html _site/explainer.html
+
+      # Pinned to commit SHA (v4.0.0)
+      - uses: actions/upload-pages-artifact@7b1f4a76579620b79796677f52cf54e38e1548b6
+        with:
+          path: _site
+
+      # Pinned to commit SHA (v4.0.5)
+      - id: deployment
+        uses: actions/deploy-pages@d6db9016e788bc2616f7336f328f62c5cdb50592

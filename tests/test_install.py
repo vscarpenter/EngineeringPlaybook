@@ -1,6 +1,7 @@
 """Check the install guide's copyable contracts without external tools or services."""
 
 from pathlib import Path
+import json
 import re
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = (ROOT / "INSTALL.md").read_text()
 README = (ROOT / "README.md").read_text()
+SETTINGS_PATH = ROOT / ".claude/settings.json"
 
 
 class InstallationContractTests(unittest.TestCase):
@@ -55,6 +57,44 @@ class InstallationContractTests(unittest.TestCase):
         self.assertIn("Do not commit, push, or install packages", GUIDE)
         self.assertIn("before writing", GUIDE)
         self.assertIn("pre-existing", GUIDE)
+
+    def test_install_guide_covers_modular_hooks_companions_and_examples(self) -> None:
+        self.assertIn(".claude/hooks/", GUIDE)
+        self.assertIn("examples/hooks/", GUIDE)
+        self.assertIn("code-reviewer", GUIDE)
+        self.assertIn("/qspec", GUIDE)
+        self.assertIn("/qcheck", GUIDE)
+        self.assertRegex(GUIDE, r"inline.*hook|earlier.*inline|v2\.0")
+        self.assertIn(".claude/rules/explainer.md", GUIDE)
+        self.assertIn("CONTRIBUTING.md", GUIDE)
+        self.assertRegex(GUIDE, r"companions.*note|hook and companion|selected hooks and companions")
+        bridge = (ROOT / "CLAUDE.md").read_text()
+        self.assertNotIn("explainer.md", bridge, "Kit CLAUDE.md must not hardcode repo-only rule path")
+
+    def test_every_shipped_hook_script_is_referenced_and_documented(self) -> None:
+        kit_settings = json.loads(SETTINGS_PATH.read_text())
+        referenced: set[str] = set()
+        for groups in kit_settings["hooks"].values():
+            for group in groups:
+                for handler in group["hooks"]:
+                    self.assertEqual(handler.get("type"), "command")
+                    cmd = handler.get("command", "")
+                    self.assertTrue(cmd)
+                    for match in re.findall(r"\.claude/hooks/([A-Za-z0-9._-]+\.sh)", cmd):
+                        referenced.add(match)
+        on_disk = {p.name for p in (ROOT / ".claude/hooks").glob("*.sh")}
+        self.assertTrue(referenced)
+        self.assertEqual(referenced, on_disk)
+        for name in referenced:
+            with self.subTest(hook_script=name):
+                self.assertIn(f".claude/hooks/{name}", GUIDE)
+
+    def test_install_guide_protects_symlinks_and_preserves_project_settings(self) -> None:
+        self.assertIn("symlink", GUIDE)
+        self.assertIn("without inserting an import into its target", GUIDE)
+        self.assertIn("Check that neither case imports itself", GUIDE)
+        self.assertIn("unrelated project hooks", GUIDE)
+        self.assertIn("permissions", GUIDE)
 
 
 if __name__ == "__main__":
