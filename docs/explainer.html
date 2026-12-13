@@ -744,6 +744,21 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
   text-wrap: balance;
 }
 .foot small { font-size: var(--fs-sm); color: var(--ink-3); }
+.foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3) var(--s5);
+}
+.foot-link {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: .22em;
+}
+.foot-link:hover { color: var(--ink); text-decoration-color: currentColor; }
 
 /* Windows High Contrast drops background colours. Left alone, that erases the
    marks, the selected tab, and the reference map's category markers. */
@@ -1307,7 +1322,10 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 <footer class="foot">
   <div class="foot-inner">
     <p class="closing">“Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.”</p>
-    <small>Vinny Carpenter, Engineering Playbook v2.1, December 2026. Every quotation on this page comes from the playbook reference.</small>
+    <div class="foot-meta">
+      <small>Vinny Carpenter, Engineering Playbook v2.1, December 2026. Every quotation on this page comes from the playbook reference.</small>
+      <a class="foot-link mono" href="https://vinny.dev" rel="noopener">vinny.dev</a>
+    </div>
   </div>
 </footer>
 

@@ -608,6 +608,13 @@ class DocumentContracts(unittest.TestCase):
         self.assertIn("docs/og-image.png", pages_wf)
         self.assertIn("cp docs/og-image.png _site/og-image.png", pages_wf)
 
+    def test_explainer_footer_links_to_vinny_dev(self) -> None:
+        page = read(EXPLAINER)
+        footer = re.search(r"<footer\b[^>]*>(.*?)</footer>", page, re.DOTALL)
+        self.assertIsNotNone(footer, "Missing <footer> in docs/explainer.html")
+        self.assertIn('href="https://vinny.dev"', footer.group(1))
+        self.assertIn(">vinny.dev</a>", footer.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()
