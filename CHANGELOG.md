@@ -2,10 +2,10 @@
 
 All notable changes to the Engineering Playbook are recorded here. Git history carries commit-level detail.
 
-## Unreleased (2.1)
+## 2.1 (December 2026)
 
-- **Modular hook scripts.** Extracted inline commands from `.claude/settings.json` into readable POSIX scripts under `.claude/hooks/` (`guard-bash.sh`, `format-biome.sh`, `audit-npm.sh`, `session-start.sh`, `stop-verify.sh`).
-- **Hook fixes and hardening.** Fixed `Stop` continuation loop when `jq` is absent, added bounded failure diagnostics (last 30 lines), fixed `PreToolUse` quote and cross-command false positives, and added guards for `git tag -d`, `git branch -f/-M`, `git clean -f`, `git checkout -- .`, `git restore .`, `--no-verify`, `rm -rf .`/`..`, and direct commits to `main`/`master`.
+- **Modular hook scripts.** Extracted inline commands from `.claude/settings.json` into readable POSIX scripts under `.claude/hooks/` (`guard-bash.sh`, `format-biome.sh`, `audit-npm.sh`, `session-start.sh`, `stop-verify.sh`), with copy-paste wiring snippets for multi-stack templates in `examples/hooks/README.md`.
+- **Hook fixes and hardening.** Fixed `Stop` continuation loop when `jq` is absent, added bounded failure diagnostics (last 30 lines), fixed `PreToolUse` quote, comment, redirection, continuation, and cross-command edge cases (removing the `awk` dependency), added guards for `git tag -d/-f`, `git branch -f/-M/-C`, `git clean -f`, `git checkout -f/-B/.`, `git restore .`, `--no-verify`, `core.hooksPath`, `rm -rf .`/`..`, and direct commits to `main`/`master`, and tightened `examples/hooks/secret-scan.sh` with `--redact` and real `git commit` command detection.
 - **Reference reachability and reconciled policy.** Restored `Playbook Part 4`, `3.2`, and `1.7` pointers plus stranded v2.0 policy clauses in `AGENTS.md` (staying under 1,050 words); added missing Part 1 routes (`1.1`, `1.5`, `1.7`, `1.8`) to `SKILL.md`.
 - **Turnkey companions and multi-stack examples.** Shipped read-only `.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`, `.claude/rules/explainer.md`, worked `examples/` artifacts, and tested Python/Go/Rust/pnpm/secret-scan hook templates under `examples/hooks/`.
 - **Cleaner reference and docs.** Moved historical Appendices A and B here, trimmed generic textbook rules from Part 2, modernized Part 7 with a multi-harness mapping table, added worktree and live-service verification guardrails, wired the explainer theme toggle, and added structural CI contract tests.

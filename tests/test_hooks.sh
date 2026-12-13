@@ -1282,15 +1282,20 @@ should_run_secret_scan_example_hook_with_local_gitleaks_only() {
   expect_status 0
   expect_no_calls
   stub "$BIN/gitleaks" 1 "leaks found: aws-access-key REDACTED"
-  # Non-commit Bash calls are skipped.
-  run_hook ". \"$script\"" "$(ran 'npm test')"
-  expect_status 0
+  # Non-commit Bash calls (including benign mentions of "git commit") are skipped.
+  for benign in 'npm test' 'echo "git commit"' 'echo "git commit" && npm test' 'git log --grep="git commit"'; do
+    run_hook ". \"$script\"" "$(ran "$benign")"
+    [ "$STATUS" -eq 0 ] || problem "secret-scan falsely triggered on [$benign]"
+  done
   expect_no_calls
   # Commit Bash calls run gitleaks with --redact so secrets never enter context.
-  run_hook ". \"$script\"" "$(ran 'git commit -m "test"')"
-  expect_status 2
-  expect_err "leaks found"
-  expect_called "gitleaks [git] [--pre-commit] [--staged] [--redact] [--no-banner]"
+  for commit_cmd in 'git commit -m "test"' 'git -C . commit -m "test"' 'echo ok && git commit -m "test"' 'git 2>&1 commit -m "test"' '{ git commit -m "test"; }'; do
+    : >"$CALLS"
+    run_hook ". \"$script\"" "$(ran "$commit_cmd")"
+    [ "$STATUS" -eq 2 ] || problem "secret-scan missed [$commit_cmd]"
+    expect_err "leaks found"
+    expect_called "gitleaks [git] [--pre-commit] [--staged] [--redact] [--no-banner]"
+  done
 }
 
 for name in FORMAT AUDIT STOP SESSION PRE; do

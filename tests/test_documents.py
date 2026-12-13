@@ -5,6 +5,7 @@ from html import unescape
 from html.parser import HTMLParser
 import json
 import re
+import struct
 import unittest
 
 
@@ -302,6 +303,7 @@ class DocumentContracts(unittest.TestCase):
         self.assertEqual(set(stated), {version.group(1)})
         self.assertIn(f"Engineering Playbook v{version.group(1)}, {version.group(2)}", read(EXPLAINER))
         self.assertIn(f"Engineering Playbook v{version.group(1)}", read(REFERENCE))
+        self.assertIn(f"## {version.group(1)} ({version.group(2)})", read(ROOT / "CHANGELOG.md"))
 
     def test_session_hook_descriptions_say_it_lists_task_notes(self) -> None:
         for path in (README, ROOT / "INSTALL.md", EXPLAINER, BRIDGE):
@@ -401,6 +403,7 @@ class DocumentContracts(unittest.TestCase):
             REFERENCE,
             ROOT / ".claude/skills/qspec/SKILL.md",
             ROOT / ".claude/skills/qcheck/SKILL.md",
+            ROOT / "examples/hooks/README.md",
             *sorted((ROOT / "examples").glob("*.md")),
         ]
         for doc in docs:
@@ -558,6 +561,52 @@ class DocumentContracts(unittest.TestCase):
         self.assertRegex(wf, r"4b825dc642cb6eb9a060e54bf8d69288fbee4904")
         self.assertIn("BASE_SHA:", wf)
         self.assertNotIn('git diff --check "${{', wf)
+
+    def test_example_hooks_readme_documents_every_template_with_valid_json(self) -> None:
+        readme = ROOT / "examples/hooks/README.md"
+        self.assertTrue(readme.exists(), "Missing examples/hooks/README.md")
+        text = read(readme)
+        scripts = sorted(p.name for p in (ROOT / "examples/hooks").glob("*.sh"))
+        self.assertTrue(scripts)
+        for name in scripts:
+            with self.subTest(script=name):
+                self.assertIn(name, text)
+        blocks = re.findall(r"```json\n(.*?)```", text, re.DOTALL)
+        self.assertTrue(blocks, "Expected copy-paste JSON snippets in examples/hooks/README.md")
+        for idx, block in enumerate(blocks):
+            with self.subTest(json_block=idx):
+                parsed = json.loads(block)
+                self.assertIn("hooks", parsed)
+
+    def test_explainer_has_open_graph_metadata_and_pages_publishes_og_image(self) -> None:
+        og_path = ROOT / "docs/og-image.png"
+        self.assertTrue(og_path.exists(), "Missing docs/og-image.png")
+        raw = og_path.read_bytes()
+        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), "docs/og-image.png must be a valid PNG")
+        self.assertEqual(raw[12:16], b"IHDR")
+        width, height = struct.unpack(">II", raw[16:24])
+        self.assertEqual((width, height), (1280, 640))
+        self.assertLess(len(raw), 1_000_000, "Keep docs/og-image.png under GitHub's 1 MB social preview limit")
+
+        page = read(EXPLAINER)
+        og_url = "https://vscarpenter.github.io/EngineeringPlaybook/og-image.png"
+        for expected in (
+            'property="og:type" content="website"',
+            'property="og:title"',
+            'property="og:description"',
+            f'property="og:image" content="{og_url}"',
+            'property="og:image:width" content="1280"',
+            'property="og:image:height" content="640"',
+            'property="og:image:alt"',
+            'name="twitter:card" content="summary_large_image"',
+            f'name="twitter:image" content="{og_url}"',
+        ):
+            with self.subTest(meta=expected):
+                self.assertIn(expected, page)
+
+        pages_wf = read(ROOT / ".github/workflows/pages.yml")
+        self.assertIn("docs/og-image.png", pages_wf)
+        self.assertIn("cp docs/og-image.png _site/og-image.png", pages_wf)
 
 
 if __name__ == "__main__":
