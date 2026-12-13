@@ -477,6 +477,51 @@ class DocumentContracts(unittest.TestCase):
         part7 = section(reference, "Part 7: Human Playbook: Agent Primitives")
         self.assertRegex(part7, r"Codex|Cursor|harness")
 
+    def test_shipped_code_reviewer_subagent_is_read_only(self) -> None:
+        agent_path = ROOT / ".claude/agents/code-reviewer.md"
+        self.assertTrue(agent_path.exists(), "Missing .claude/agents/code-reviewer.md")
+        content = read(agent_path)
+        tools = re.search(r"^tools:\s*(.+)$", content, re.MULTILINE)
+        self.assertIsNotNone(tools)
+        self.assertEqual({t.strip() for t in tools.group(1).split(",")}, {"Read", "Grep", "Glob"})
+        for tag in ("BLOCKING", "IMPORTANT", "NIT"):
+            self.assertIn(tag, content)
+        self.assertRegex(content, r"[Dd]o not (?:edit|rewrite|modify)")
+
+    def test_starter_companion_skills_exist_and_route_cleanly(self) -> None:
+        for name, expected_ref in (("qspec", "1.3"), ("qcheck", "6.2")):
+            skill = ROOT / f".claude/skills/{name}/SKILL.md"
+            with self.subTest(skill=name):
+                self.assertTrue(skill.exists(), f"Missing {skill}")
+                text = read(skill)
+                self.assertRegex(text, re.compile(rf"^name:\s*{name}$", re.MULTILINE), "Missing frontmatter name")
+                self.assertRegex(text, re.compile(r"^description:\s*.+$", re.MULTILINE))
+                self.assertIn(expected_ref, text)
+
+    def test_worked_examples_exist_and_follow_playbook_templates(self) -> None:
+        checks = {
+            "examples/project-section.md": ("## Project", "Test"),
+            "examples/spec.md": ("## Goal", "## Out of Scope", "## Acceptance Criteria"),
+            "examples/todo.md": ("Red", "Green", "## Resuming From Here"),
+            "examples/adr.md": ("Status", "Context", "Decision", "Consequences", "Alternatives"),
+        }
+        for rel, required in checks.items():
+            path = ROOT / rel
+            with self.subTest(path=rel):
+                self.assertTrue(path.exists(), f"Missing {rel}")
+                text = read(path)
+                for token in required:
+                    self.assertIn(token, text)
+
+    def test_pages_workflow_uses_pinned_actions(self) -> None:
+        wf = ROOT / ".github/workflows/pages.yml"
+        self.assertTrue(wf.exists(), "Missing .github/workflows/pages.yml")
+        text = read(wf)
+        uses = re.findall(r"uses:\s*([^\s]+)", text)
+        self.assertTrue(uses)
+        for action in uses:
+            self.assertRegex(action, r"@[0-9a-f]{40}$", f"Action not pinned to commit SHA: {action}")
+
 
 if __name__ == "__main__":
     unittest.main()

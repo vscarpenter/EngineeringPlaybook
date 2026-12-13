@@ -36,3 +36,6 @@ jobs:
 
       - name: Check document and installation contracts
         run: python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Check whitespace hygiene
+        run: git diff --check

@@ -27,11 +27,11 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - [x] Run green verification + hook mutation checks and commit Phase 2.
 
 ### Phase 3: Turnkey companions, multi-stack examples, install/CI polish
-- [ ] Write failing tests first (red run) for companion subagent/skills, `examples/hooks/*.sh`, and `tests/test_install.py` fixture tests.
-- [ ] Create `.claude/agents/code-reviewer.md`, `.claude/skills/qspec/SKILL.md`, `.claude/skills/qcheck/SKILL.md`.
-- [ ] Create `examples/{project-section,spec,todo,adr}.md` and `examples/hooks/{python-verify,go-verify,rust-verify,pnpm-audit,secret-scan}.sh`.
-- [ ] Update `INSTALL.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/explainer.html`, `.github/workflows/hook-tests.yml`, and create `.github/workflows/pages.yml`.
-- [ ] Run full verification suites + `git diff --check` and commit Phase 3.
+- [x] Write failing tests first (red run) for companion subagent/skills, `examples/hooks/*.sh`, and `tests/test_install.py` fixture tests.
+- [x] Create `.claude/agents/code-reviewer.md`, `.claude/skills/qspec/SKILL.md`, `.claude/skills/qcheck/SKILL.md`.
+- [x] Create `examples/{project-section,spec,todo,adr}.md` and `examples/hooks/{python-verify,go-verify,rust-verify,pnpm-audit,secret-scan}.sh`.
+- [x] Update `INSTALL.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/explainer.html`, `.github/workflows/hook-tests.yml`, and create `.github/workflows/pages.yml`.
+- [x] Run full verification suites + `git diff --check` and commit Phase 3.
 
 ### Phase 4: Independent review and handoff
 - [ ] Run fresh-context read-only review (`research` subagent) against the user's request, `spec.md`, full diff, and verification evidence.
@@ -51,6 +51,12 @@ Spec: `tasks/playbook-v2-refinements/spec.md`.
 - Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 71 passed, 0 failed each.
 - Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 46 tests, OK. `AGENTS.md` before `## Project` is 1,033 words (< 1,050); zero em/en dashes; `git diff --check` clean.
 - Hook mutations tested on copies via `HOOKS_DIR=<copy>`: removing `jq` guard, dropping `tail` diagnostics, disabling `main`/`master` branch check, disabling `--no-verify`, disabling `tag -d`, and disabling `clean -f` all killed by `tests/test_hooks.sh`.
+
+### Phase 3
+- Red (`bash tests/test_hooks.sh`): 71 passed, 5 failed (all 5 missing `examples/hooks/*.sh`).
+- Red (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 53 tests, 9 failures (missing `code-reviewer.md`, `qspec`, `qcheck`, 4 `examples/*.md`, `pages.yml`, and `INSTALL.md` modular-hooks/companions coverage).
+- Green (`bash tests/test_hooks.sh` and `HOOK_SH=bash bash tests/test_hooks.sh`): 76 passed, 0 failed each.
+- Green (`python3 -m unittest discover -s tests -p 'test_*.py' -v`): 53 tests, OK. `jq empty .claude/settings.json` exit 0; zero em/en dashes; `git diff --check` clean.
 
 ## Review
 

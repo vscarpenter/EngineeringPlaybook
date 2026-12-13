@@ -1124,8 +1124,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr>
               <th scope="row"><code>PreToolUse</code></th>
               <td>Before Bash tool calls</td>
-              <td>Catches supported forms of force pushes, hard resets, branch deletion, recursive deletion of root or home, and dropped tables.</td>
-              <td><span class="exit exit--block">exit 2</span><br>A matched command or invalid payload is blocked. Missing <code>jq</code> also blocks.</td>
+              <td>Parses command segments for force pushes, hard resets, branch/tag deletion, clean/worktree wipes, <code>--no-verify</code>, direct commits to <code>main</code>/<code>master</code>, recursive deletion of root/home/workspace, and dropped SQL tables.</td>
+              <td><span class="exit exit--block">exit 2</span><br>A matched command, missing script, or invalid payload is blocked. Missing <code>jq</code> also blocks.</td>
             </tr>
             <tr>
               <th scope="row"><code>PostToolUse</code></th>
@@ -1142,8 +1142,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr>
               <th scope="row"><code>Stop</code></th>
               <td>When the agent tries to finish</td>
-              <td>Runs <code>npm test</code> when <code>package.json</code> has a test script, then the type check when the project has TypeScript installed.</td>
-              <td><span class="exit exit--block">exit 2</span><br>Asks the agent to continue once; the continuation guard then allows a handoff.</td>
+              <td>Runs <code>npm test</code> when <code>package.json</code> has a test script, then the type check when TypeScript is installed, returning up to 30 lines of failure output.</td>
+              <td><span class="exit exit--block">exit 2</span><br>Asks the agent to continue once; exits 0 when <code>jq</code> is absent or <code>stop_hook_active</code> is true.</td>
             </tr>
           </tbody>
         </table>
@@ -1273,16 +1273,17 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
         <dl class="deflist">
           <div><dt><code>AGENTS.md</code></dt><dd>The shared core, plus a Project section for each repository to fill in.</dd></div>
           <div><dt><code>CLAUDE.md</code></dt><dd>Imports <code>AGENTS.md</code> and adds Claude-only notes.</dd></div>
-          <div><dt><code>.claude/settings.json</code></dt><dd>Five hook commands across four events.</dd></div>
-          <div><dt><code>.claude/skills/engineering-playbook/SKILL.md</code></dt><dd>The routing table from a need to a section number.</dd></div>
-          <div><dt><code>.claude/skills/engineering-playbook/references/engineering-playbook.md</code></dt><dd>The full reference, opened only as needed.</dd></div>
+          <div><dt><code>.claude/settings.json</code> + <code>.claude/hooks/</code></dt><dd>Five modular POSIX hook scripts across four events, plus multi-stack recipes in <code>examples/hooks/</code>.</dd></div>
+          <div><dt><code>.claude/skills/engineering-playbook/</code></dt><dd>The routing table (<code>SKILL.md</code>) and full reference, opened only as needed.</dd></div>
+          <div><dt><code>.claude/agents/code-reviewer.md</code></dt><dd>Read-only skeptical reviewer subagent wired to Playbook 6.2.</dd></div>
+          <div><dt><code>.claude/skills/qspec/</code>, <code>qcheck/</code></dt><dd>Starter skills for high-risk specs (1.3) and independent reviews (1.4).</dd></div>
         </dl>
       </div>
 
       <div class="prose prose--after">
-        <p>The playbook names companions that this repository does not include yet. Add them per project.</p>
+        <p>Add project-specific extensions when your stack needs them (worked examples live in <code>examples/</code> and <code>.claude/rules/explainer.md</code>):</p>
         <div class="missing">
-          <code>/qspec</code><code>/qcheck</code><code>/tdd</code><code>.claude/rules/</code><code>build-validator</code><code>code-simplifier</code><code>security-reviewer</code><code>tdd-enforcer</code><code>verify-app</code>
+          <code>/tdd</code><code>.claude/rules/</code><code>build-validator</code><code>code-simplifier</code><code>security-reviewer</code><code>tdd-enforcer</code><code>verify-app</code>
         </div>
       </div>
     </section>

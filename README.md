@@ -6,7 +6,7 @@ Coding agents fail in predictable ways. They guess at unclear requirements, buil
 
 The playbook treats each failure as a process problem and answers it with a mechanism. That can be a spec, a test written first, an independent review, a committed handoff note, or a hook that blocks the action.
 
-It works with any agent that reads `AGENTS.md`. Claude Code gets two extras: optional hooks for common checks, and the full reference as a skill.
+It works with any agent that reads `AGENTS.md`. Claude Code gets optional modular hooks, starter review/spec companions, and the full reference as a skill.
 
 ## How it works
 
@@ -26,27 +26,28 @@ The reference states the principle directly:
 
 > If a rule can run as a hook or a CI check, it does not belong in prose.
 
-An illustrated explainer lives at [`docs/explainer.html`](docs/explainer.html). GitHub shows its source, so clone the repository and open the file in a browser.
+An illustrated explainer lives at [`docs/explainer.html`](docs/explainer.html). View it via GitHub Pages when enabled, or clone the repository and open the file in a browser.
 
 ## What is in the kit
 
 | Path | What it is |
 |---|---|
-| `AGENTS.md` | The core rules for every agent, with a blank Project section for your repository |
+| `AGENTS.md` | The core policy rules for every agent, with a blank Project section for your repository |
 | `CLAUDE.md` | One import line, `@AGENTS.md`, plus notes for Claude Code |
-| `.claude/settings.json` | The hooks: guard common destructive commands, format, audit dependencies, restore task state, remind about verification |
-| `.claude/skills/engineering-playbook/` | The full reference, and a routing table from a need to a section |
+| `.claude/settings.json` + `.claude/hooks/` | Modular POSIX hook scripts: command guard, Biome format, npm audit, session state, bounded Stop reminder |
+| `.claude/skills/engineering-playbook/` | The full reference and routing table from a need to a section (shared path across harnesses) |
+| `.claude/skills/qspec/`, `.claude/skills/qcheck/` | Starter skills for authoring high-risk specs (1.3) and running independent reviews (1.4 / 6.2) |
+| `.claude/agents/code-reviewer.md` | Read-only skeptical reviewer subagent wired to the Playbook 6.2 review prompt |
 
-Everything else here belongs to this repository: this README, `INSTALL.md`, `docs/`, `tests/`, `tasks/`, and `.github/`. The `tasks/` folder is the playbook applied to its own development.
+Everything else belongs to this repository: this README, `INSTALL.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.claude/rules/explainer.md`, `docs/`, `examples/` (worked spec/todo/ADR/Project templates plus tested Python, Go, Rust, pnpm, and `gitleaks` hook scripts), `tests/`, `tasks/`, and `.github/`.
 
-### Not included yet
+### Optional project-specific extensions
 
-The reference names companions that this repository does not include. Add your own per project.
+Add these per project when your stack needs them:
 
-- Helper skills: `/qspec`, `/qcheck`, and `/tdd`
-- Reviewer and builder subagents: `build-validator`, `code-simplifier`, `security-reviewer`, `tdd-enforcer`, and `verify-app`
-- Path-scoped rules in `.claude/rules/`
-- A secret-scanning hook. Section 1.9 of the reference tells agents to run a scanner before commit when the project has one.
+- Path-scoped rules in `.claude/rules/` (see `.claude/rules/explainer.md` for a live example)
+- Stack-specific verification or secret-scanning hooks (adapt from `examples/hooks/`)
+- Specialized skills or subagents such as `/tdd`, `build-validator`, `code-simplifier`, `security-reviewer`, `tdd-enforcer`, or `verify-app`
 
 ## Quick start
 
@@ -63,19 +64,19 @@ The prompt says to clone because an agent that fetches a URL often receives a su
 
 Your agent reads the project, prepares one complete merge plan, and waits for approval before writing. It preserves your rules and existing edits, selects only hooks that fit your tools, and verifies the result before recording the source commit. Use the same guide for upgrades: it replaces earlier kit hooks while preserving your own.
 
-For the smallest setup, install the core and reference. Claude Code users can add the import bridge and optional hooks. Other harnesses need no Claude configuration. Tell your agent a commit or tag if you want a pinned version.
+For the smallest setup, install `AGENTS.md` and the reference skill folder (kept at `.claude/skills/engineering-playbook/` so Claude Code and other harnesses share one path). Claude Code users can add the import bridge, optional hooks, and starter companions. Other harnesses need no Claude bridge or hooks. Tell your agent a commit or tag if you want a pinned version (see [`CHANGELOG.md`](CHANGELOG.md)).
 
 ## Optional hooks
 
-Read [`.claude/settings.json`](.claude/settings.json) before enabling it. Hooks run shell commands with your permissions. They need a POSIX shell and `jq`; a core-only install needs neither.
+Read [`.claude/settings.json`](.claude/settings.json) and `.claude/hooks/*.sh` before enabling them. Hooks run shell commands with your permissions. They need a POSIX shell and `jq`; a core-only install needs neither.
 
-- **Command guard:** blocks common destructive Bash spellings and rejects invalid input or a missing parser. This is best-effort text matching. It can block harmless quoted text and miss aliases, scripts, computed paths, or other shell syntax. Use harness permissions and OS sandboxing as the security boundary.
-- **Formatting:** uses the project's installed Biome after Edit/Write, checks physical project containment, and skips file symlinks and node_modules. Directory symlinks within the project are allowed. It is not protection against concurrent filesystem changes or a malicious formatter.
-- **Dependency audit:** runs `npm audit` after Edit/Write changes to a manifest or npm lockfile, only when npm and its lockfile are present. It reports after the write. Adapt or omit it for other package managers.
-- **Session state:** prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons short.
-- **Stop reminder:** runs local tests and available TypeScript checks, then requests another turn on failure. The continuation guard allows a blocked handoff; a successful Stop is not proof that tests passed. Keep CI as the final check.
+- **Command guard (`.claude/hooks/guard-bash.sh`):** per-segment Bash parser that blocks common destructive git/rm/SQL spellings, `--no-verify` bypasses, and direct commits to `main`/`master`, while allowing benign mentions in `grep`, `echo`, and commit messages. Still best effort: aliases, scripts, computed paths, or other shell syntax can evade it. Use harness permissions and OS sandboxing as the security boundary.
+- **Formatting (`.claude/hooks/format-biome.sh`):** uses the project's installed Biome after Edit/Write, checks physical project containment, and skips file symlinks and node_modules. Directory symlinks within the project are allowed. It is not protection against concurrent filesystem changes or a malicious formatter.
+- **Dependency audit (`.claude/hooks/audit-npm.sh`):** runs `npm audit` after Edit/Write changes to a manifest or npm lockfile, only when npm and its lockfile are present. It reports after the write. Adapt from `examples/hooks/pnpm-audit.sh` or omit for other package managers.
+- **Session state (`.claude/hooks/session-start.sh`):** prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise.
+- **Stop reminder (`.claude/hooks/stop-verify.sh`):** runs local tests and available TypeScript checks, emits up to 30 lines of failure output, and requests another turn on failure. Exits 0 if `jq` is absent or `stop_hook_active` is true; a successful Stop is not proof that tests passed. Keep CI as the final check.
 
-The hooks never download a missing tool. Adapt them to tools already in your project, or omit them. The [installation guide](INSTALL.md) covers setup and upgrades; there is no separate copy recipe to keep in sync.
+The hooks never download a missing tool. Tested templates for Python (`pytest`/`ruff`/`mypy`), Go (`go test`), Rust (`cargo test`), `pnpm`, and local `gitleaks` secret scanning live in `examples/hooks/`. The [installation guide](INSTALL.md) covers setup and upgrades; there is no separate copy recipe to keep in sync.
 
 ## Day to day
 

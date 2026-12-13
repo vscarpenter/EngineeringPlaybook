@@ -922,6 +922,105 @@ should_ignore_invalid_or_missing_written_files() {
   expect_no_calls
 }
 
+# --- Multi-stack example hook templates ---------------------------------------
+
+should_run_python_verify_example_hook_on_pytest_and_ruff() {
+  script="$ROOT/examples/hooks/python-verify.sh"
+  [ -f "$script" ] || { problem "missing $script"; return; }
+  new_project
+  echo '[project]' >"$PROJ/pyproject.toml"
+  stub "$BIN/pytest" 0
+  stub "$BIN/ruff" 0
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_called "pytest"
+  expect_called "ruff [check] [.]"
+  stub "$BIN/pytest" 1 "E   AssertionError: expected 1 == 2"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 2
+  expect_err "AssertionError"
+  run_hook ". \"$script\"" '{"stop_hook_active": true}'
+  expect_status 0
+  rm "$BIN/jq"
+  run_hook ". \"$script\"" '{"stop_hook_active": true}'
+  expect_status 0
+}
+
+should_run_go_verify_example_hook_when_go_mod_exists() {
+  script="$ROOT/examples/hooks/go-verify.sh"
+  [ -f "$script" ] || { problem "missing $script"; return; }
+  new_project
+  stub "$BIN/go" 1 "FAIL pkg/a"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_no_calls
+  echo 'module example.com/app' >"$PROJ/go.mod"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 2
+  expect_err "FAIL pkg/a"
+  stub "$BIN/go" 0
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_called "go [test] [./...]"
+}
+
+should_run_rust_verify_example_hook_when_cargo_toml_exists() {
+  script="$ROOT/examples/hooks/rust-verify.sh"
+  [ -f "$script" ] || { problem "missing $script"; return; }
+  new_project
+  stub "$BIN/cargo" 1 "test failed"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_no_calls
+  echo '[package]' >"$PROJ/Cargo.toml"
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 2
+  expect_err "test failed"
+  stub "$BIN/cargo" 0
+  run_hook ". \"$script\"" '{"stop_hook_active": false}'
+  expect_status 0
+  expect_called "cargo [test]"
+}
+
+should_run_pnpm_audit_example_hook_only_on_pnpm_manifests() {
+  script="$ROOT/examples/hooks/pnpm-audit.sh"
+  [ -f "$script" ] || { problem "missing $script"; return; }
+  new_project
+  echo '{}' >"$PROJ/package.json"
+  echo 'lockfileVersion: 9.0' >"$PROJ/pnpm-lock.yaml"
+  stub "$BIN/pnpm" 0
+  run_hook ". \"$script\"" "$(wrote "$PROJ/src/a.js")"
+  expect_status 0
+  expect_no_calls
+  run_hook ". \"$script\"" "$(wrote "$PROJ/package.json")"
+  expect_status 0
+  expect_called "pnpm [audit] [--audit-level=high]"
+  stub "$BIN/pnpm" 1 "1 high severity advisory"
+  run_hook ". \"$script\"" "$(wrote "$PROJ/pnpm-lock.yaml")"
+  expect_status 2
+  expect_err "advisory"
+}
+
+should_run_secret_scan_example_hook_with_local_gitleaks_only() {
+  script="$ROOT/examples/hooks/secret-scan.sh"
+  [ -f "$script" ] || { problem "missing $script"; return; }
+  new_project
+  # Without gitleaks installed, must skip cleanly without downloading.
+  run_hook ". \"$script\"" "$(ran 'git commit -m "test"')"
+  expect_status 0
+  expect_no_calls
+  stub "$BIN/gitleaks" 1 "leaks found: aws-access-key"
+  # Non-commit Bash calls are skipped.
+  run_hook ". \"$script\"" "$(ran 'npm test')"
+  expect_status 0
+  expect_no_calls
+  # Commit Bash calls run gitleaks protect --staged and block on findings.
+  run_hook ". \"$script\"" "$(ran 'git commit -m "test"')"
+  expect_status 2
+  expect_err "leaks found"
+  expect_called "gitleaks [protect] [--staged] [--no-banner]"
+}
+
 for name in FORMAT AUDIT STOP SESSION PRE; do
   [ -n "${!name}" ] || { echo "could not find the $name hook in $SETTINGS" >&2; exit 1; }
 done

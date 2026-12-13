@@ -1,6 +1,6 @@
 # Contributing
 
-This repository contains Markdown operating rules, Claude Code hook settings, and a standalone HTML explainer. Read `AGENTS.md` before changing the kit.
+This repository contains Markdown operating rules, modular Claude Code hook scripts, starter skills and subagents, worked examples, and a standalone HTML explainer. Read `AGENTS.md` before changing the kit.
 
 Run the local checks with a POSIX shell, Bash, jq, and Python 3:
 
@@ -16,4 +16,4 @@ The document tests check shared contracts, routing, and examples. They supplemen
 
 Open `docs/explainer.html` in a browser after changing it. Check its links, keyboard-operated tabs, narrow layout, and agreement with the reference. There is no application build, package install, or separate compiler/linter for this kit.
 
-Keep executable hooks in `.claude/settings.json`, and link there from examples. Keep the core, reference, installation guide, and explainer consistent. Publish changes through a focused pull request with verification evidence.
+Keep executable hooks in `.claude/settings.json` and `.claude/hooks/*.sh` (with optional stack recipes in `examples/hooks/`), and link there from examples. Keep the core, reference, installation guide, and explainer consistent. Publish changes through a focused pull request with verification evidence.
