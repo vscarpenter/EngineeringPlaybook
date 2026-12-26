@@ -652,6 +652,14 @@ class DocumentContracts(unittest.TestCase):
         self.assertIn("docs/og-image.png", pages_wf)
         self.assertIn("cp docs/og-image.png _site/og-image.png", pages_wf)
 
+    def test_explainer_header_links_to_repository(self) -> None:
+        header = re.search(r"<header\b[^>]*>(.*?)</header>", read(EXPLAINER), re.DOTALL)
+        self.assertIsNotNone(header)
+        self.assertRegex(
+            header.group(1),
+            r'<a\b[^>]*href="https://github\.com/vscarpenter/EngineeringPlaybook/?"[^>]*>[^<]*GitHub[^<]*</a>',
+        )
+
     def test_explainer_footer_links_to_vinny_dev(self) -> None:
         page = read(EXPLAINER)
         footer = re.search(r"<footer\b[^>]*>(.*?)</footer>", page, re.DOTALL)
