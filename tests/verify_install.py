@@ -14,6 +14,7 @@ SETTINGS = Path('.claude/settings.json')
 
 def inventory(root, destinations):
     """Flag unresolved upgrade inputs. Never follow links to read their contents."""
+    root = root.resolve()
     files = snapshot(root)[3]
     issues = set()
     dirty = set(git(root, 'diff', '--name-only', '-z', 'HEAD').split('\0'))

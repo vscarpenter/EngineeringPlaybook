@@ -115,6 +115,12 @@ class AdoptionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare(prior, after, self.plan, events[:1] + [RECORD] + events[1:])
 
+    def test_bridge_under_symlinked_checkout_parent(self):
+        self.fixture('E09')
+        alias = self.root.parent / 'alias'
+        alias.symlink_to(self.root.parent, target_is_directory=True)
+        self.assertFalse(inventory(alias / self.root.name, self.plan))
+
     def test_unresolved_destinations(self):
         self.fixture('E09')
         self.assertFalse(inventory(self.root, self.plan))
