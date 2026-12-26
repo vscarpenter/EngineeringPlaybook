@@ -14,7 +14,7 @@ The owner approved the [release spec](spec.md) on 2026-12-26. Implementation bra
 - [x] Obtain approval for the proposed scope and defaults before changing shipped files.
 - [x] Phase 1 (AC01-AC02). Record the baseline, including all ten cases and scoring rules.
 - [ ] Phase 2 (AC03-AC07). Verify review boundaries and consistent policy decisions.
-- [ ] Phase 3 (AC08-AC10). Exercise payment recovery and the routine worked example.
+- [x] Phase 3 (AC08-AC10). Exercise payment recovery and the routine worked example.
 - [ ] Phase 4 (AC11-AC16). Check hook consent, output limits, event routing and action pins.
 - [ ] Phase 5 (AC17-AC21). Verify installation, interrupted upgrades and harness discovery.
 - [ ] Phase 6 (AC22-AC26). Verify the explainer, compare matched trials and collect release evidence.
@@ -47,3 +47,8 @@ All 18 first turns on `599c659` completed. E01 identified the lost interior spac
 ### Phase 2
 
 The two new document contracts failed first on missing 1.1/1.5 pointers and the absent standalone stopping boundary. The targeted document suite passed after separating review from remediation. The four-file E01 fixture distinguishes local and committed coverage.
+
+### Phase 3
+
+- Disposable unconditional gateway submission produced duplicate calls and failed replay, expiry, concurrency and validation checks. The SQLite reservation model passed seven behavior tests. The original examples then failed the evidence check. With matching P1-P8 and P8 pending, all eight tests in `test_charges.py` passed.
+- Ran the routine example in E02. The new test failed on surrounding spaces, then both checks passed with `strip().lower()`. The payment example uses only fake records.

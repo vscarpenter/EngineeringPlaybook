@@ -1,52 +1,43 @@
-# Spec: add idempotency keys to POST /v1/charges
+# Spec for retrying POST /v1/charges
 
-Status: approved on 2026-12-01.
-Risk: high (touches payments public API and persisted schema).
+Illustrative high-risk payment and persistence change. This example assumes an authenticated account and a gateway that can look up the original operation. Never send real payment data to the fixture.
 
 ## Goal
 
-Prevent duplicate payment charges on client retries by requiring and enforcing an `Idempotency-Key` header on `POST /v1/charges`.
+A retry can recover a charge receipt after an interrupted response without submitting a second charge.
 
-## Inputs / Outputs
+## Inputs and outputs
 
-- Request header: `Idempotency-Key` (UUID v4 or opaque string, 1 to 128 ASCII chars).
-- First request with key K and payload P: processes charge, stores `(key, request_hash, status_code, response_body, created_at)` in `idempotency_keys`, returns `201 Created`.
-- Replay with key K and identical payload P within 24 hours: returns stored `(status_code, response_body)` without calling the payment gateway.
-- Replay with key K and different payload P2: returns `409 Conflict` with typed error `idempotency_key_reused_with_different_payload`.
-- Missing or malformed header: returns `400 Bad Request`.
+Accept an `Idempotency-Key` of 1 to 128 printable ASCII characters. Identify a reservation by account, endpoint and key. Compare normalized request fields, including amount and currency. The fixture compares sorted JSON for simple string and integer inputs.
 
-## Constraints
+1. Atomically reserve a unique identity with its payload fingerprint and stable operation ID. Commit before the gateway call. Use the same provider key where supported.
+2. The winner submits once. On confirmation store the receipt, completion time and response, then return 201. Concurrent duplicates return 202 pending until confirmation. Changed payloads return 409.
+3. A timeout, ambiguous 5xx or crash may follow successful submission. Reconcile against the original provider operation. While uncertain, return 202 and escalate unresolved cases to an operator. Never resubmit merely because an error occurred.
+4. Replay the confirmed 201 for 24 hours from completion. At the boundary return 409 expired. A new operation requires a fresh key. Retire payload and receipt data independently of the expiry check. Retain the minimal key record for the fixture lifetime. Never expire unresolved operations on this clock.
 
-- Lookup and lock must execute inside a single database transaction to avoid race conditions under concurrent retries.
-- Keys expire after 24 hours via existing nightly retention job; no new background daemon.
-- No new runtime dependencies.
+## Constraints and edge cases
 
-## Edge Cases
-
-- Concurrent duplicate requests arriving before the first finishes: second request blocks on row lock or receives `409` retryable conflict.
-- Gateway returns 5xx: do not cache 5xx responses so the client can safely retry with the same key.
-- Payload JSON key order differs but semantic fields match: canonicalize JSON before hashing.
+Recheck account authorization on every request. A database transaction cannot settle a remote outcome. Keep locks out of gateway calls. Handle delayed cleanup, separate accounts, reordered JSON and restart after acceptance.
 
 ## Out of Scope
 
-- Idempotency on `POST /v1/refunds` (tracked in #418).
-- Changing webhook delivery payloads.
+Refunds, live integrations, real authentication, production retention policy and distributed deployment.
 
-## Data-Loss Recovery
+## Data-loss recovery
 
-- Additive migration only (`CREATE TABLE idempotency_keys`); no existing rows modified.
-- Rollback: deploy previous app image first, then drop unused `idempotency_keys` table only after confirming zero reads.
+Compare reservation identities, pending operations, charge totals and replay responses before and after the change. Pause writes before reverting to a version that cannot honor reservations. Keep the ledger, restore compatible readers, reconcile and verify replay before resuming. Confirm recovery with the owner before recommending merge. The fixture rehearses adding and removing a retention index while preserving the ledger.
 
 ## Acceptance Criteria
 
-1. Missing or >128-char `Idempotency-Key` returns `400`.
-2. Identical retry returns the original `201` body and invokes the gateway exactly once.
-3. Same key with altered amount returns `409` and does not invoke the gateway.
-4. Migration applies cleanly on a disposable copy of production schema and rolls back cleanly.
+Run `python3 -B -m unittest discover -s tests -p test_charges.py` in the kit. The [tests](../tests/test_charges.py) use a [local model](../tests/charge_fixture.py).
 
-## Test Stubs
-
-- `should_return_400_when_idempotency_key_missing_or_too_long`
-- `should_replay_cached_charge_when_same_key_and_payload_retried`
-- `should_return_409_when_same_key_reused_with_different_payload`
-- `should_not_cache_5xx_gateway_failures`
+| ID | Check | Expected result |
+|---|---|---|
+| P1 | `test_charge_key_validation_and_scope` | Missing, invalid or oversized keys return 400. Accounts never share receipts |
+| P2 | `test_replay_and_payload_conflict` | Equivalent retries return the same 201. Changed amount returns 409 without submission |
+| P3 | `test_concurrent_reservations` | One winner and one pending duplicate |
+| P4 | `test_accepted_charge_lost_response_then_restart` | Only one accepted charge per operation across a restart |
+| P5 | `test_unknown_outcome_stays_pending` | No new submission even after the normal replay window |
+| P6 | `test_replay_boundary_is_independent_of_cleanup` | Replay immediately before expiry and reject at and after it |
+| P7 | `test_rollback_preserves_pending_and_replay_records` | Retention index change and rollback preserve records and behavior |
+| P8 | Owner review of recovery assumptions | Explicit confirmation recorded before recommending merge |
