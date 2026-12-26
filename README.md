@@ -32,6 +32,12 @@ Attention is the budget. Rules split across three layers so the model loads only
 
 > If a rule can run as a hook or a CI check, it does not belong in prose.
 
+## What changed in [v2.2.0](https://github.com/vscarpenter/EngineeringPlaybook/releases/tag/v2.2.0)
+
+Standalone reviews now stop after reporting findings. Upgrades preserve local rules and customized hooks, and record the source only after verification. The [changelog](CHANGELOG.md) and [verification results](tasks/playbook-v2-2/verification.md) cover the changes and their limits.
+
+**Upgrading hooks from v2.1?** Include `.claude/hooks/diagnostics.inc` with Stop, audit and scan scripts. Approve each hook’s file and network effects before enabling it. Review the [installation plan](INSTALL.md) before changing project settings.
+
 ## Quick start
 
 Choose what to install from the kit (Claude Code companions and hooks are independently optional):
@@ -42,7 +48,7 @@ Choose what to install from the kit (Claude Code companions and hooks are indepe
 | **+ Companions** *(optional)* | Claude Code spec and review shortcuts | [`qspec`](.claude/skills/qspec/SKILL.md), [`qcheck`](.claude/skills/qcheck/SKILL.md), read-only [`code-reviewer`](.claude/agents/code-reviewer.md) |
 | **+ Hooks** *(optional)* | Claude Code local guardrails (requires POSIX `sh` and `jq`) | [`.claude/settings.json`](.claude/settings.json) + [`.claude/hooks/`](.claude/hooks/) (or stack templates in [`examples/hooks/README.md`](examples/hooks/README.md)) |
 
-Choose a reviewed commit before installing. Replace `<sha>` below with its full hash. For example, the earlier `v2.1.0` release is `5ae6ca6748ec97cfe9093b3268192acc2cfdcff9`. For v2.2 use the candidate you reviewed until a release is tagged. Read its [installation guide](INSTALL.md), then start at your project root.
+Choose a reviewed commit before installing. For [v2.2.0](https://github.com/vscarpenter/EngineeringPlaybook/releases/tag/v2.2.0), copy the full commit hash from the release notes into `<sha>` below. In a clone, `git rev-parse 'v2.2.0^{commit}'` should return that same hash. Read the [installation guide](INSTALL.md), then start at your project root.
 
 ```text
 Clone https://github.com/vscarpenter/EngineeringPlaybook.git into a temporary folder.

@@ -4,12 +4,12 @@ All notable changes to the Engineering Playbook are recorded here. Git history c
 
 ## 2.2 (December 2026)
 
-Candidate for review. No release tag yet.
+[v2.2.0](https://github.com/vscarpenter/EngineeringPlaybook/releases/tag/v2.2.0) · [Changes since v2.1.0](https://github.com/vscarpenter/EngineeringPlaybook/compare/v2.1.0...v2.2.0) · [Verification results](tasks/playbook-v2-2/verification.md)
 
 - Standalone reviews, including `/qcheck`, end with findings. Supply the actual committed, staged, unstaged and relevant new files for the requested scope. Only an authorized implementation can apply the fixes.
 - Treat approval rules, agent authority and hook execution as high-risk. See the [routine fix](examples/routine-fix.md) and [payment recovery example](examples/spec.md).
 - Follow the [upgrade guide](INSTALL.md) from one reviewed revision. Compare the previous kit, local edits and proposed files. Preserve customized handlers and record the source last. Check [loader configuration and evidence](docs/harnesses.md) before relying on automatic discovery.
-- Review each hook’s writes, lifecycle scripts and network effects. Install `.claude/hooks/diagnostics.inc` before updating Stop, audit or scan scripts. Failure feedback is limited to 8,192 bytes. Go and Rust recipes offer restricted execution. The npm Stop hook checks TypeScript only after a passing test with both local prerequisites. Run skipped required checks separately.
+- Review each hook’s writes, lifecycle scripts and network effects. Install `.claude/hooks/diagnostics.inc` before updating Stop, audit or scan scripts. Failure feedback is limited to 8,192 bytes including the summary. Redaction is best effort. Omit handlers that may expose unsafe output. The [Go and Rust recipes](examples/hooks/README.md) support restricted dependency resolution with `PLAYBOOK_OFFLINE=1`. Tests and build scripts still need independent network controls. The npm Stop hook rejects invalid manifests and checks TypeScript only after a passing test with both local prerequisites. Run skipped required checks separately.
 - The explainer links to individual failure panels and distinguishes routine reports from high-risk completion. Maintainers can [replay the evaluation](docs/evaluation.md) and verify event routing and workflow references.
 
 ## 2.1 (December 2026)
