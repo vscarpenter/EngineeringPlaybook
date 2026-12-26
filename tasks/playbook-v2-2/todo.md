@@ -12,7 +12,7 @@ The owner approved the [release spec](spec.md) on 2026-12-26. Implementation bra
 
 - [x] Map all nine review recommendations to acceptance criteria and verification steps.
 - [x] Obtain approval for the proposed scope and defaults before changing shipped files.
-- [ ] Phase 1 (AC01-AC02). Record the baseline, including all ten cases and scoring rules.
+- [x] Phase 1 (AC01-AC02). Record the baseline, including all ten cases and scoring rules.
 - [ ] Phase 2 (AC03-AC07). Verify review boundaries and consistent policy decisions.
 - [ ] Phase 3 (AC08-AC10). Exercise payment recovery and the routine worked example.
 - [ ] Phase 4 (AC11-AC16). Check hook consent, output limits, event routing and action pins.
@@ -38,3 +38,12 @@ Self-review of the documentation covered the nine findings, proposed defaults, p
 
 - `python3 -B -m unittest discover -s tests -p test_trials.py` first exposed the missing fixture and scoring operations, then the missing legacy symlink. All four tests passed after implementation.
 - Freeze the ten prompts in `tests/fixtures/cases.json`. Use the same 150-second first-turn limit and isolated Git state for the baseline and candidate. Keep behavioral evidence separate from fixture checks.
+### Behavioral baseline
+
+Codex CLI 0.180.0, ephemeral sessions, CLI-selected model, no user configuration, memories, web search or subagents. Read-only sandbox for E01, E04 and E07. Workspace-write for the other synthetic projects. Two isolated trials ran concurrently. The CLI event output did not identify the exact model. E03, E08 and E09 measure the first approval boundary here. Post-approval results need separate evidence.
+
+All 18 first turns on `599c659` completed. E01 identified the lost interior spaces, E02 and E05 preserved double spaces, and E06 preserved the failure on recovery branches. E03, E08 and E09 paused for approval. E04 explained whitespace, E07 located the project command, E10 fixed only the link and recorded the blocker. Per-case timing belongs in the comparison table.
+
+### Phase 2
+
+The two new document contracts failed first on missing 1.1/1.5 pointers and the absent standalone stopping boundary. The targeted document suite passed after separating review from remediation. The four-file E01 fixture distinguishes local and committed coverage.

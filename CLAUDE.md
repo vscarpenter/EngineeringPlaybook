@@ -4,7 +4,7 @@
 
 Everything above comes from `AGENTS.md`, which Codex and other agents read too. Keep shared rules there; this file holds only what is Claude Code specific.
 
-- Full reference: `/engineering-playbook`. Starter companions: `/qspec` (high-risk specs), `/qcheck` (independent review), and the read-only `code-reviewer` subagent (`.claude/agents/code-reviewer.md`).
+- Full reference: `/engineering-playbook`. Starter companions: `/qspec` (high-risk specs), `/qcheck` (standalone reviews end with findings, repairs require an implementation task), and the read-only `code-reviewer` subagent (`.claude/agents/code-reviewer.md`).
 - Path-scoped rules live in `.claude/rules/` (for example `.claude/rules/api.md` loads only when editing matching paths).
 - Hooks in `.claude/settings.json` invoke readable scripts in `.claude/hooks/` for best effort destructive-command and branch checks, task-state restoration, and installed format/audit tools. Harness permissions and sandboxing remain the security boundary. Do not edit hook configuration unless the task is about hooks.
 - The `Stop` hook (`.claude/hooks/stop-verify.sh`) is a bounded verification reminder: it exits 0 when `jq` is absent or `stop_hook_active` is true to prevent loops, and prints up to 30 lines of failure output. A blocked handoff is not successful completion; the agent must report unresolved failures under Needs decision.
