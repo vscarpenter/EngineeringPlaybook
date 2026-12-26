@@ -15,9 +15,9 @@ The owner approved the [release spec](spec.md) on 2026-12-26. Implementation bra
 - [x] Phase 1 (AC01-AC02). Record the baseline, including all ten cases and scoring rules.
 - [x] Phase 2 (AC03-AC07). Verify review boundaries and consistent policy decisions.
 - [x] Phase 3 (AC08-AC10). Exercise payment recovery and the routine worked example.
-- [ ] Phase 4 (AC11-AC16). Check hook consent, output limits, event routing and action pins.
+- [x] Phase 4 (AC11-AC16). Check hook consent, output limits, event routing and action pins.
 - [x] Phase 5 (AC17-AC21). Verify installation, interrupted upgrades and harness discovery.
-- [ ] Phase 6 (AC22-AC26). Verify the explainer, compare matched trials and collect release evidence.
+- [x] Phase 6 (AC22-AC26). Verify the explainer, compare matched trials and collect release evidence.
 
 ## Assumptions
 
@@ -25,7 +25,7 @@ The reviewed revision is the comparison baseline. The six phases can span multip
 
 ## Spec review
 
-Self-review of the documentation covered the nine findings, proposed defaults, phase dependencies, verification steps and recovery paths. Clarified the differences between attended and unattended blocker decisions. Independent review of the implementation remains pending.
+Self-review of the documentation covered the nine findings, proposed defaults, phase dependencies, verification steps and recovery paths. Clarified the differences between attended and unattended blocker decisions. Independent review followed implementation. See the disposition below.
 
 - `bash tests/test_hooks.sh` passed 87 cases under the default shell.
 - `python3 -B -m unittest discover -s tests -p 'test_*.py'` passed 57 tests.
@@ -59,10 +59,10 @@ Fresh scope probes on the candidate reviewed only the committed README, only loc
 ### Phase 4
 
 - `bash tests/test_hooks.sh` failed four new cases on byte bounds, unsafe output, denial advice and offline options. Splitting the force-push and prohibited bypass messages fixed the remaining classification failure. All 92 passed under sh and Bash.
-- Go under a network-isolated bubblewrap fixture returned 2 for missing dependencies and 0 with vendored code. Rust has stub coverage. Real Cargo and Dash are unavailable locally. Candidate CI evidence is pending.
+- Go under a network-isolated bubblewrap fixture returned 2 for missing dependencies and 0 with vendored code. Only stub coverage was available for Rust before approval of the temporary tools. See the release preparation runs below.
 - The dispatch test initially exposed missing command execution in the isolated PATH fixture. Running the wrapper through /bin/sh fixed the fixture. Removing startup/resume, swapping the event and duplicating a handler each failed the dispatch check in a separate copy. Removing the token filter failed the byte-bound test on both local shells.
 - A fresh Claude Code session received the unique synthetic lesson with no tools enabled. The offline pin suite failed on empty parsing and missing resolution, then passed all five cases. Public metadata on 2026-12-26 resolved the four workflow pins and rejected an all-zero checkout SHA. No action ran.
-- Added a separate frozen-Cargo check on Linux. Local probing confirmed that the missing tool skips the hook. The integration check now explicitly reports that missing prerequisite and remains pending here.
+- Added a separate frozen-Cargo check on Linux. Local probing confirmed that the missing tool skips the hook. The integration check explicitly reports the missing prerequisite. The later isolated run used a prepared toolchain.
 
 ### Phase 5
 
@@ -82,20 +82,11 @@ Fresh scope probes on the candidate reviewed only the committed README, only loc
 
 ## Review
 
-**Self-review.** Compared the approved nine findings and their 26 criteria to the branch diff from `599c659`, including installation ownership, unchanged permissions, guard denials, status propagation, interruption and recovery. The public wording and stale preview label were corrected. No PR or external write was authorized. The executable kit tested at `2c917a3` is unchanged by the explainer, preview and evidence follow-ups.
+**Initial self-review.** Compared the approved nine findings and their 26 criteria to the branch diff from `599c659`, including installation ownership, unchanged permissions, guard denials, status propagation, interruption and recovery. The public wording and stale preview label were corrected. At that stage no PR or external write was authorized. The executable kit tested at `2c917a3` is unchanged by the explainer, preview and evidence follow-ups.
 
-- The 87 Python tests and 92 default-shell hook checks passed. The Bash hook run, shell syntax, JSON parse and whitespace checks passed. Local sh resolves to Bash. Review and replay evidence, mutation results and the six pending criteria are in [verification.md](verification.md).
+- The 87 Python tests and 92 default-shell hook checks passed. The Bash hook run, shell syntax, JSON parse and whitespace checks passed. Local sh resolves to Bash. Review and replay evidence, mutation results and the six original gaps are in [verification.md](verification.md).
 - The changes add no installed dependency, new credential, service, production migration or persistent project schema. `PLAYBOOK_OFFLINE` is documented in the stack recipes. There is no separate build, linter or typecheck for the kit. The approval boundaries, diagnostic budget and TypeScript compatibility decision follow the approved spec. No independent architectural decision or feature flag needs a separate record.
-- Before sharing for PR review, use separate focused diffs. Each local implementation commit fits within the 400-line review limit. The aggregate branch exceeds it. The subject of `2c917a3` is 73 characters, one over the repository target. Left history intact.
-- Independent review, PR description, owner recovery confirmation and hosted checks remain pending. No external review was requested. Recovery in the fixture restored only approved paths against before-images, then compared the complete original snapshot. No real adopter files were changed.
-
-## Needs decision
-
-The local environment lacks Dash and Cargo. Ubuntu/macOS CI and an isolated Rust run with a prepared toolchain are outstanding. Desktop page zoom was unavailable in headless Chromium. The CLI did not report its resolved model, so strict model matching remains open. Record those results before declaring release readiness. The owner also needs to confirm the data-recovery assumptions before a merge recommendation. Publishing, pushing, PRs and releasing require separate authorization.
-
-## Resuming From Here
-
-Branch `feat/playbook-v2-2` contains the implementation and [criterion evidence](verification.md). Start with AC02, AC12, AC13, AC22, AC25 and AC26. Preserve the untracked user report. Keep the passing synthetic observations when adding fresh evidence. Recheck the final diff, local suites and any hosted results for the exact revision under review. No release action has been taken.
+- The aggregate diff exceeds 400 lines. The initial local commit `2c917a3` exceeded the subject length target by one character. The draft stack uses focused diffs with separate subjects. Existing local history remains intact.
 
 ## Release preparation
 
@@ -117,3 +108,19 @@ The reviewer inspected the integrated tree at `5dec4a1`. Work continued on `fix/
 - AC12. With the local dependency source moved away, the same frozen Cargo project returned 2 with an empty cache and 0 with a prefilled cache. Only the latter ran the Rust test. Lockfile and inputs matched. The network trace showed no IP or connect attempts.
 - AC22. Native Chromium page zoom at 200% passed all 112 panel, theme, font and viewport combinations.
 - Local checks passed 90 Python tests and 94 hook tests per shell. The final evidence record tracks the hosted matrix, controlled trials and scoped re-review.
+
+### Release review
+
+The scoped independent re-review of `f2b574b` cleared all findings. Removing the actual patch, advancing provenance, removing rollback evidence and narrowing SessionStart each broke the intended check in a disposable clone. Each restored copy passed.
+
+The hosted macOS failure on draft 19 matched the symlink regression. The same regression failed locally on both earlier adoption and guide drafts, then passed after root normalization. The corrected commits `c99da97` and `8922a6c` contain the same seven-line correction already present in `f2b574b`. Both passed Ubuntu and macOS. No history was rewritten.
+
+The owner confirmed recovery. Reversals from three disposable upgrade outcomes stopped on unexpected edits and recovered the original branch, HEAD, index, file bytes, modes and links after restoring only the approved changes. Temporary signed verification tools were isolated from the project and system installation. The matched trials used the same explicit model and compared exact approved file modes. The [verification record](verification.md) retains the initial observations and the matched comparison.
+
+### Part 5 completion review
+
+The [integrated candidate](https://github.com/vscarpenter/EngineeringPlaybook/actions/runs/52009620318) passed all 26 criteria, including the required Ubuntu and macOS checks. The approved spec and red/green history cover behavior and subsequent cleanup. The kit includes only synthetic fixtures and aggregate results. There are no raw traces, debug output or added dependencies. The kit has no separate build, type checker, linter or formatter. The documented checks cover shell syntax, settings, links, whitespace, examples and accessibility. The upgrade procedure explains `PLAYBOOK_OFFLINE`. No new architecture decision, rollout flag, credential, persistent schema or production migration applies. The payment example remains a synthetic exercise. The independent review and owner confirmation above apply to this kit.
+
+## Resuming From Here
+
+The [implementation stack](https://github.com/vscarpenter/EngineeringPlaybook/pull/13) starts with the approved spec. Drafts 14–20 cover evaluation, review, examples, diagnostics, dispatch, adoption and the guide. [Draft 21](https://github.com/vscarpenter/EngineeringPlaybook/pull/21) contains the review fixes. The evidence branch `docs/playbook-v2-2-evidence` starts from that candidate with only the existing untracked user report. Keep that report outside the release. Before promotion, check [current draft results](https://github.com/vscarpenter/EngineeringPlaybook/actions/workflows/hook-tests.yml) for each head. The first macOS job for draft 18 was cancelled without a runner or any steps. Only that job was resubmitted. No merge, tag, publication or deployment has been performed.
