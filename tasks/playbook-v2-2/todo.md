@@ -60,3 +60,7 @@ The two new document contracts failed first on missing 1.1/1.5 pointers and the 
 - The dispatch test initially exposed missing command execution in the isolated PATH fixture. Running the wrapper through /bin/sh fixed the fixture. Removing startup/resume, swapping the event and duplicating a handler each failed the dispatch check in a separate copy. Removing the token filter failed the byte-bound test on both local shells.
 - A fresh Claude Code session received the unique synthetic lesson with no tools enabled. The offline pin suite failed on empty parsing and missing resolution, then passed all five cases. Public metadata on 2026-12-26 resolved the four workflow pins and rejected an all-zero checkout SHA. No action ran.
 - Added a separate frozen-Cargo check on Linux. Local probing confirmed that the missing tool skips the hook. The integration check now explicitly reports that missing prerequisite and remains pending here.
+
+### Phase 5
+
+- The new synthetic adoption tests initially failed to import the observer. All five now pass, including failure before settings, failure after settings, a premature record followed by restoration, changes hidden behind identical status, and reversal of only approved paths. The fixture comparison includes branch, HEAD, index, file modes, symlink targets and content. Fresh agent checks are separate.
