@@ -1,10 +1,10 @@
 # Engineering Playbook v2.2 release specification
 
-**Proposed for approval** · 2026-12-26 · Based on [599c659](https://github.com/vscarpenter/EngineeringPlaybook/tree/599c6598e47cc9724cc7e9139be0f1fa92604c7c) on `main`, after the v2.1.0 tag.
+**Approved by the owner** · 2026-12-26 · Based on [599c659](https://github.com/vscarpenter/EngineeringPlaybook/tree/599c6598e47cc9724cc7e9139be0f1fa92604c7c) on `main`, after the v2.1.0 tag.
 
 **Risk is high.** The release changes agent authority, local command execution, installation instructions and CI. Incorrect guidance could overwrite adopter edits, disclose project information or cause a reviewer to change the work under review.
 
-**Decision requested.** Approve the scope, proposed defaults and verification plan below before implementation. This draft authorizes no changes to shipped files, external writes or release operations.
+**Approval.** The owner approved implementation of the scope, defaults and verification plan in `43e4836`. External writes and release operations remain separate decisions.
 
 ## Goal
 
@@ -26,7 +26,7 @@ Make agents more reliable at choosing the right action, preserving user work and
 
 AC01-AC02 establish the comparison before changing behavior. AC25-AC26 determine release readiness across all nine findings. Every criterion below pairs the required outcome with its verification method. All are pending.
 
-### Proposed defaults for approval
+### Approved defaults
 
 - A standalone review ends with findings. A parent agent may fix issues only within an authorized implementation task.
 - Keep the payment example, add a smaller routine example and test the payment decisions with synthetic records only.
