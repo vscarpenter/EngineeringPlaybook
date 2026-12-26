@@ -38,6 +38,10 @@ jobs:
       - name: Check document and installation contracts
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
+      - name: Exercise frozen Cargo with missing and prepared local dependencies
+        if: runner.os == 'Linux'
+        run: python3 -B tests/verify_rust_offline.py
+
       - name: Check whitespace hygiene
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
