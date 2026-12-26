@@ -14,6 +14,17 @@ SETTINGS_PATH = ROOT / ".claude/settings.json"
 
 
 class InstallationContractTests(unittest.TestCase):
+    def test_install_is_pinned_and_discovery_claims_are_qualified(self) -> None:
+        self.assertIn('reviewed commit', README)
+        self.assertIn('git rev-parse HEAD', README)
+        self.assertIn('index entries', GUIDE)
+        self.assertIn('before-images', GUIDE)
+        matrix = (ROOT / 'docs/harnesses.md').read_text()
+        for name in ('Claude Code', 'Codex', 'Cursor', 'OpenCode', 'Antigravity', 'Gemini CLI'):
+            self.assertIn('| ' + name + ' |', matrix)
+        self.assertIn('context.fileName', matrix)
+        self.assertIn('Unverified', matrix)
+
     def test_documented_imports_resolve_to_the_same_core(self) -> None:
         rows = re.findall(r"\| `(CLAUDE\.md|\.claude/CLAUDE\.md)` \| `(@[^`]+)` \|", GUIDE)
         self.assertEqual({path for path, _ in rows}, {"CLAUDE.md", ".claude/CLAUDE.md"})

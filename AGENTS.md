@@ -32,7 +32,7 @@ For new or changed executable behavior, write the test first and confirm it fail
 
 Choose a verification method that exercises the risk, such as testing a migration on a disposable copy of representative data. Run the applicable local suite before each commit. Playbook 1.5. Fix new failures and check suspected prior failures against base where practical. Never delete, skip, or weaken a check or re-run a flaky test until green. Playbook 3.2.
 
-Before high-risk PR review give a fresh reviewer the original request in the user's words, the spec, the diff, and verification evidence. Check correctness, compatibility, failure paths, and recovery. Declining a BLOCKING finding requires evidence proving the failure cannot occur. Without an independent reviewer, run a separate pass labeled self-review. Open a draft PR for PR-only CI when mode permits. Playbook 1.4.
+Before requesting review of a high-risk PR, give a fresh reviewer the original request in the user's words, the spec, the diff, and verification evidence. Check correctness, compatibility, failure paths, and recovery. Declining a BLOCKING finding requires evidence proving the failure cannot occur. Without an independent reviewer, run a separate pass labeled self-review. Open a draft PR for PR-only CI when mode permits. Playbook 1.4.
 
 Report behavior, checks, results and gaps. Keep the change pending while a required check is failing or unverified. Playbook Part 5 lists completion checks for high-risk work.
 

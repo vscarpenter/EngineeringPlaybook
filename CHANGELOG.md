@@ -2,6 +2,16 @@
 
 All notable changes to the Engineering Playbook are recorded here. Git history carries commit-level detail.
 
+## 2.2 (December 2026)
+
+Candidate for review. No release tag yet.
+
+- Standalone reviews, including `/qcheck`, end with findings. Supply the actual committed, staged, unstaged and relevant new files for the requested scope. Only an authorized implementation can apply the fixes.
+- Treat approval rules, agent authority and hook execution as high-risk. See the [routine fix](examples/routine-fix.md) and [payment recovery example](examples/spec.md).
+- Follow the [upgrade guide](INSTALL.md) from one reviewed revision. Compare the previous kit, local edits and proposed files. Preserve customized handlers and record the source last. Check [loader configuration and evidence](docs/harnesses.md) before relying on automatic discovery.
+- Review each hook’s writes, lifecycle scripts and network effects. Install `.claude/hooks/diagnostics.inc` before updating Stop, audit or scan scripts. Failure feedback is limited to 8,192 bytes. Go and Rust recipes offer restricted execution. The npm Stop hook checks TypeScript only after a passing test with both local prerequisites. Run skipped required checks separately.
+- The explainer links to individual failure panels and distinguishes routine reports from high-risk completion. Maintainers can [replay the evaluation](docs/evaluation.md) and verify event routing and workflow references.
+
 ## 2.1 (December 2026)
 
 - **Modular hook scripts.** Extracted inline commands from `.claude/settings.json` into readable POSIX scripts under `.claude/hooks/` (`guard-bash.sh`, `format-biome.sh`, `audit-npm.sh`, `session-start.sh`, `stop-verify.sh`), with copy-paste wiring snippets for multi-stack templates in `examples/hooks/README.md`.

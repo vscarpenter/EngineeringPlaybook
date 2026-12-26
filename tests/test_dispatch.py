@@ -82,6 +82,22 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.dispatch(HOOKS, 'Stop', ''), ['npm test'])
         self.assertFalse(self.dispatch(HOOKS, 'Stop', '', True))
 
+    def test_declined_effects_do_not_run(self) -> None:
+        review = {event: HOOKS[event] for event in ('PreToolUse', 'SessionStart')}
+        for plan in ({}, review):
+            self.assertFalse(self.dispatch(plan, 'PostToolUse', 'Edit'))
+            self.assertFalse(self.dispatch(plan, 'Stop', ''))
+        # Keep the local formatter but omit registry access.
+        formatter = {'PostToolUse': [
+            dict(group, hooks=[item for item in group['hooks']
+                               if 'format-biome.sh' in item['command']])
+            for group in HOOKS['PostToolUse']
+        ]}
+        self.assertEqual(self.dispatch(formatter, 'PostToolUse', 'Edit'),
+                         ['biome format --write ' + str(self.project / 'package.json')])
+        (self.project / 'node_modules/.bin/biome').unlink()
+        self.assertFalse(self.dispatch(formatter, 'PostToolUse', 'Write'))
+
     def test_example_handler_strings(self) -> None:
         readme = (ROOT / 'examples/hooks/README.md').read_text()
         recipes = [json.loads(item)['hooks'] for item in re.findall(

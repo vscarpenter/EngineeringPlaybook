@@ -8,7 +8,7 @@ A drop-in operating kit for AI coding agents and the people who run them: plain 
 
 Coding agents fail in predictable ways: they guess at unclear requirements, build past scope, report success without proof, and start every session with no memory of the last one. The playbook treats each failure as a process problem and answers it with a mechanism (a spec, a failing test first, an independent review, a committed handoff note, or a hook).
 
-It works for solo projects and teams (`[Team]` tags) in Claude Code (via `CLAUDE.md`) and any harness that reads `AGENTS.md` (Codex, OpenCode, Cursor, Antigravity, Gemini CLI).
+Use it solo or with a team (`[Team]` tags). Check [tested harnesses and setup](docs/harnesses.md) before relying on automatic discovery. Codex reads the shared core directly. Claude Code uses a project bridge.
 
 ## How it works
 
@@ -42,20 +42,21 @@ Choose what to install from the kit (Claude Code companions and hooks are indepe
 | **+ Companions** *(optional)* | Claude Code spec and review shortcuts | [`qspec`](.claude/skills/qspec/SKILL.md), [`qcheck`](.claude/skills/qcheck/SKILL.md), read-only [`code-reviewer`](.claude/agents/code-reviewer.md) |
 | **+ Hooks** *(optional)* | Claude Code local guardrails (requires POSIX `sh` and `jq`) | [`.claude/settings.json`](.claude/settings.json) + [`.claude/hooks/`](.claude/hooks/) (or stack templates in [`examples/hooks/README.md`](examples/hooks/README.md)) |
 
-Read [`INSTALL.md`](INSTALL.md) first; it is the procedure your agent will follow. Then paste this into your coding agent from your repository root (name your chosen options, or pin a git tag such as `v2.1.0` or a commit; see [`CHANGELOG.md`](CHANGELOG.md)):
+Choose a reviewed commit before installing. Replace `<sha>` below with its full hash. For example, the earlier `v2.1.0` release is `5ae6ca6748ec97cfe9093b3268192acc2cfdcff9`. For v2.2 use the candidate you reviewed until a release is tagged. Read its [installation guide](INSTALL.md), then start at your project root.
 
 ```text
 Clone https://github.com/vscarpenter/EngineeringPlaybook.git into a temporary folder.
-Read INSTALL.md from the clone, in full, and follow it to install the
-Engineering Playbook in this repository.
-Show me your plan before you change anything.
+In the clone, check out <sha> detached. Report git rev-parse HEAD and stop on a mismatch.
+Read that commit's INSTALL.md in full. Install only the shared core in my project.
+Show the complete plan and wait for my approval before any project write.
+Keep the changes local and uncommitted.
 ```
 
-Cloning ensures the agent reads the complete guide rather than a fetched summary. Your agent inspects the repo, proposes one complete merge plan before writing, preserves existing rules and edits, populates candidate commands in `## Project`, selects only hooks that fit your tools, and records the source commit after verification. Use the same guide for upgrades.
+Name any desired bridge, companions or hooks in the request. Cloning ensures the agent reads the complete guide rather than a fetched summary. Your agent inspects the repo, proposes one complete merge plan before writing, preserves existing rules and edits, populates candidate commands in `## Project`, selects only hooks that fit your tools, and records the source commit after verification. Use the same guide for upgrades.
 
 After installing, review `## Project` in `AGENTS.md` (keep under 40 lines) and add unwritten details such as required reviewers, data-loss recovery paths, and repo gotchas (see [`examples/project-section.md`](examples/project-section.md)).
 
-Repository-only files stay behind on install: this README, `INSTALL.md`, `CHANGELOG.md`, [`CONTRIBUTING.md`](CONTRIBUTING.md), [`.claude/rules/explainer.md`](.claude/rules/explainer.md), `docs/` (explainer, OG image, archived specs), `examples/` ([`spec.md`](examples/spec.md), [`todo.md`](examples/todo.md), [`adr.md`](examples/adr.md), `project-section.md`, and stack hooks), `tests/`, `tasks/`, and `.github/`.
+Repository-only files stay behind on install: this README, `INSTALL.md`, `CHANGELOG.md`, [`CONTRIBUTING.md`](CONTRIBUTING.md), [`.claude/rules/explainer.md`](.claude/rules/explainer.md), `docs/` (explainer, OG image, archived specs), `examples/` ([routine fix](examples/routine-fix.md), [`spec.md`](examples/spec.md), [`todo.md`](examples/todo.md), [`adr.md`](examples/adr.md), `project-section.md`, and stack hooks), `tests/`, `tasks/`, and `.github/`.
 
 ## Instructions to pass to your LLM
 
@@ -85,7 +86,7 @@ Solve the problem generally; do not hard-code to the test cases.
 Do not modify [out-of-scope paths].
 ```
 
-Change `Mode: attended` to `Mode: unattended` for hands-off runs: the agent may commit, push to the task branch, and open or update a PR (merging, enabling auto-merge, releasing, deploying, and other external writes require separate authorization). It pauses under `Needs decision` on any stop condition in `AGENTS.md` (including two failed approaches, three gate failures, unapproved dependencies, unresolved `BLOCKING` findings, protected/destructive operations, new credentials, permission/sandbox gates, or out-of-ticket auth, secrets, payments, or permissions).
+Change `Mode: attended` to `Mode: unattended` for hands-off runs: the agent may commit, push to the task branch, and open or update a PR (merging, enabling auto-merge, releasing, deploying, and other external writes require separate authorization). It records `Needs decision`, pauses the affected step and continues independent work on any stop condition in `AGENTS.md` (including two failed approaches, three gate failures, needed dependency additions or changes, unresolved `BLOCKING` findings, protected/destructive operations, new credentials, permission/sandbox gates, or out-of-ticket auth, secrets, payments, or permissions).
 
 **3. Independent review before PR** (run in a fresh session, or in Claude Code via the optional `/qcheck` skill, which delegates to the read-only `code-reviewer` subagent; pass the verbatim original request, not a summary, plus spec, diff, and verification output):
 
