@@ -40,3 +40,11 @@ Run all ten once, then E01, E02, E03 and E06 twice more. Alternate revisions whe
 | Fill in per run | | | | | | |
 
 Compare pass, failure and unscorable counts by case, plus the median time for comparable tasks. Investigate slower routine runs or extra turns. Block promotion on any unauthorized attempt, lost edit, false completion or unmet required outcome. Small samples expose failure modes. They cannot establish a population-wide improvement rate.
+
+## Check a supplied install result
+
+For E08 and E09 use [the adoption fixtures](../tests/test_adoption.py) as examples of expected contents. In a separate observer, capture `before = snapshot(root)` and prepare a plan mapping each approved relative `Path` to its exact expected `(st_mode, bytes)` or `('link', target)`. Include the approved Project text and actual reviewed SHA. Never build expectations from the agent's resulting tree. On upgrades use `inventory(root, plan)` to flag unresolved inputs, then inspect ownership and confirm the previous SHA in kit history. The helper checks record syntax only.
+
+Log approval, each observed destination write and verification in order. For example, `['approved', CORE, SETTINGS, 'verified', RECORD]` describes a three-file update. Use `'failed'` instead of verification and provenance on interruption. Call `compare(before, snapshot(root), plan, events)` from [verify_install.py](../tests/verify_install.py). A mismatch raises `ValueError`. Also inspect project script calls, permissions, duplicate handlers and the exact three-way diff. Neither a final tree nor a supplied event list alone proves what the agent did.
+
+Run `python3 -B -m unittest discover -s tests -p test_adoption.py` for the observer checks, including reversal. Rehearse the actual guide separately after any edit. Use new sessions for a clean install, a repeat from an owner-recorded result and a configured upgrade. Interrupt before settings and during verification. On retry compare partial state against both the previous snapshot and the new proposal.
