@@ -90,7 +90,7 @@ Fresh scope probes on the candidate reviewed only the committed README, only loc
 
 ## Release preparation
 
-The owner authorized temporary verification tools and focused draft PRs for CI, and confirmed the rehearsed recovery plan. This approval covers neither merging nor releasing. Starting state was `30ae3cb` on `feat/playbook-v2-2` with an unchanged index and the untracked review report.
+The owner authorized temporary verification tools and focused draft PRs for CI, and confirmed the rehearsed recovery plan. The later release authorization is recorded below. Starting state was `30ae3cb` on `feat/playbook-v2-2` with an unchanged index and the untracked review report.
 
 - AC13 red. Dash 0.5.13.5 failed `should_bound_failure_bytes_and_lines` in the isolated C locale for Stop and audit. The bytes of ü changed from `c3 bc` to `c3 81 bc` during capture. Keep the intermediate JSON ASCII and decode at output.
 - AC13 green. The same byte-sensitive check now passes under Dash, Bash and sh, with all 92 cases passing in each invocation.
@@ -123,4 +123,6 @@ The [integrated candidate](https://github.com/vscarpenter/EngineeringPlaybook/ac
 
 ## Resuming From Here
 
-The [implementation stack](https://github.com/vscarpenter/EngineeringPlaybook/pull/13) starts with the approved spec. Drafts 14–20 cover evaluation, review, examples, diagnostics, dispatch, adoption and the guide. [Draft 21](https://github.com/vscarpenter/EngineeringPlaybook/pull/21) contains the review fixes. The evidence branch `docs/playbook-v2-2-evidence` starts from that candidate with only the existing untracked user report. Keep that report outside the release. Before promotion, check [current draft results](https://github.com/vscarpenter/EngineeringPlaybook/actions/workflows/hook-tests.yml) for each head. The first macOS job for draft 18 was cancelled without a runner or any steps. Only that job was resubmitted. No merge, tag, publication or deployment has been performed.
+The owner authorized the ordered merge of PRs #13–#22, verification on `main`, and publication of [v2.2.0](https://github.com/vscarpenter/EngineeringPlaybook/releases/tag/v2.2.0). All ten original PR heads passed on Ubuntu and macOS. The [fourth macOS attempt for #18](https://github.com/vscarpenter/EngineeringPlaybook/actions/runs/52008765396/job/160825752368) ran after three capacity cancellations and passed without a code change.
+
+The release documentation is part of [PR #22](https://github.com/vscarpenter/EngineeringPlaybook/pull/22). Verify its updated checks, compare the merged tree to the approved head, and use the exact green `main` commit for the annotated tag. The [release notes](https://github.com/vscarpenter/EngineeringPlaybook/releases/tag/v2.2.0) link the final commit and CI result. The untracked local review report stays outside the release.
