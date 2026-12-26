@@ -82,9 +82,15 @@ is_git_commit=$(jq -ers '
 p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 
-out=$(gitleaks git --pre-commit --staged --redact --no-banner 2>&1) || {
-  printf '%s\n' "$out" | tail -n 30 >&2
-  echo 'Blocked: gitleaks detected potential secrets in staged changes (AGENTS.md, Protected actions).' >&2
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
+  exit 2
+}
+. ./.claude/hooks/diagnostics.inc
+
+playbook_capture gitleaks git --pre-commit --staged --redact --no-banner || {
+  playbook_report
+  echo 'Blocked: scan failed or flagged staged changes (AGENTS.md, Protected actions).' >&2
   exit 2
 }
 exit 0

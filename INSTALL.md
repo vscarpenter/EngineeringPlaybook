@@ -49,6 +49,10 @@ If provenance is missing, invalid, unavailable, or belongs to an interrupted ins
 
 Read the clone's `.claude/settings.json`, `.claude/hooks/*.sh`, any chosen `examples/hooks/*.sh` templates, and any target settings you will merge in full. Hooks run with the user's permissions. Only check jq and a POSIX shell when installing hooks; their absence does not block a core-only install. Do not install missing tools automatically. Resolve invalid existing JSON or an unknown hook structure in the plan before proposing a settings merge.
 
+**Approval covers effects.** Before any inventory command that might trigger an existing hook, inspect the target settings in a safe context. Do not run historical handlers. For each shipped or example handler, include one row in the plan even if omitted. Record the event and matcher, script and full command chain, tools, working directory, writes, data and destination, expected runtime, missing-tool behavior, failure and alternative. Require explicit approval of each selected behavior. Omit unapproved network or mutating checks. Never assume an existing local binary makes its work offline.
+
+All shipped handlers use the project root except the Bash guard, which inspects the command and may read the target Git checkout. The guard blocks on missing prerequisites. Other missing optional tools skip their checks. List any skipped required check as pending in the verification report. Stop can fire on a turn without edits. For review-only use, omit any handler that can modify the repository or invoke unreviewed code. A Stop event grants no authority to repair.
+
 | Hook | Script | Keep when | Behavior and limits |
 |---|---|---|---|
 | PreToolUse | `.claude/hooks/guard-bash.sh` | Claude Code with jq and a POSIX shell | Best-effort per-segment guard for destructive git/rm/SQL spellings, `--no-verify`, and direct commits to `main`/`master`. Invalid payloads or missing parser block the call. |
@@ -57,7 +61,19 @@ Read the clone's `.claude/settings.json`, `.claude/hooks/*.sh`, any chosen `exam
 | SessionStart | `.claude/hooks/session-start.sh` | Claude Code | Prints `tasks/lessons.md`, lists each task's notes file, and adds five commits to context. Keep the lessons concise. |
 | Stop | `.claude/hooks/stop-verify.sh` | The project has suitable local checks | A bounded verification reminder: exits 0 if `jq` is absent or `stop_hook_active` is true, emits up to 30 lines of failure output, and permits a blocked handoff on continuation. It does not certify success. |
 
-For non-npm stacks or secret scanning, adapt the tested templates in `examples/hooks/` (`python-verify.sh`, `go-verify.sh`, `rust-verify.sh`, `pnpm-audit.sh` with Yarn notes inside, `secret-scan.sh`) or omit the hook. Never download a tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard. Optional starter companions (`.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`) may be installed for Claude Code when requested.
+### Effects to confirm in the plan
+
+| Handler | Expected effects and fallback |
+|---|---|
+| Guard and SessionStart | Short local reads. Lessons, task paths and commit subjects enter context. Check for sensitive content. Omit optional context restoration if unsuitable |
+| Biome | Rewrites an eligible file after an edit. Use a manual check-only command if writes are unsuitable |
+| npm or pnpm audit | Sends dependency information to the configured registry. State its actual host without credentials. Allow for network latency. Use an approved CI-only audit if local transmission is declined |
+| npm Stop | Review pretest, test, posttest, local TypeScript, plugins, generated files, caches and service calls. Run expensive or mutating suites manually or in CI. Without a real passing npm test the type check is skipped. List a separate type check in Project when required |
+| Stack recipes | Use the [recipe inventory](examples/hooks/README.md) to inspect project code, downloads, build artifacts, configured destinations and review-only alternatives before selection |
+
+Copy `.claude/hooks/diagnostics.inc` together with any Stop, audit or scan handler. For upgrades install it before replacing live scripts. Feedback is limited to 30 diagnostic lines and one summary within 8,192 bytes. Sensitive-looking fields are suppressed on a best-effort basis. Omit tools that may emit secrets. An unavailable helper requires restoring the reviewed file. Never interpret silence as a pass.
+
+For non-npm stacks or secret scanning, adapt the tested templates in `examples/hooks/` (`python-verify.sh`, `go-verify.sh`, `rust-verify.sh`, `pnpm-audit.sh` with Yarn notes inside, `secret-scan.sh`) or omit the hook. Never bootstrap a missing tool from a hook. Do not use `pip-audit -r` here: resolving requirements can install/build them. Ask about slow Stop suites in the plan. Keep the continuation guard. Optional starter companions (`.claude/agents/code-reviewer.md`, `/qspec`, `/qcheck`) may be installed for Claude Code when requested.
 
 The command filter is accident prevention, not a security boundary. It can block harmless quoted text and miss aliases, scripts, computed paths, or other shell syntax. Formatting checks also do not defend against concurrent filesystem changes or a malicious formatter. Use the harness's tool permissions and OS sandbox to limit filesystem, network, and command access. Hook configuration must not weaken those controls. Other harnesses rely on their own controls and CI.
 
@@ -72,7 +88,7 @@ Wait for approval of that concrete plan, unless the person has already approved 
 
 ## 4. Apply the approved merge
 
-Write the reference/license, core, bridge, optional companions, and `.claude/hooks/*.sh` scripts as approved. Apply adapted `.claude/settings.json` last because changes can take effect during the session. Never briefly install the unadapted kit hooks. Keep any previous INSTALLED_FROM unchanged for now.
+Write the reference/license, core, bridge, optional companions, required `.claude/hooks/diagnostics.inc` helper and selected scripts as approved. Apply adapted `.claude/settings.json` last because changes can take effect during the session. Never briefly install the unadapted kit hooks. Keep any previous INSTALLED_FROM unchanged for now.
 
 Compare the result with the approved diff. Approved replacements are expected; unapproved reformatting, deletion, or changes to other files are not. If a live formatter changes unrelated layout, restore that layout. Preserve pre-existing staged and unstaged changes.
 

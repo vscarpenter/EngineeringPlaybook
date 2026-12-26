@@ -1,7 +1,7 @@
 #!/bin/sh
 # Example Stop hook for Python projects (pytest, ruff, and optional mypy).
 # Prefers .venv/bin/<tool> when executable; falls back to PATH.
-# Acts only on tools already installed; never downloads packages.
+# Review project plugins and test side effects before activation.
 
 command -v jq >/dev/null 2>&1 || exit 0
 if [ "$(jq -r '.stop_hook_active // false' 2>/dev/null)" = 'true' ]; then
@@ -12,13 +12,11 @@ p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -f setup.cfg ] || [ -f mypy.ini ] || [ -f .mypy.ini ] || exit 0
 
-fail() {
-  if [ -n "${2:-}" ]; then
-    printf '%s\n' "$2" | tail -n 30 >&2
-  fi
-  echo "$1 Fix it before ending the session (AGENTS.md, Verification and review)." >&2
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
   exit 2
 }
+. ./.claude/hooks/diagnostics.inc
 
 pick_tool() {
   if [ -x ".venv/bin/$1" ]; then
@@ -30,18 +28,18 @@ pick_tool() {
 
 pytest_bin=$(pick_tool pytest)
 if [ -n "$pytest_bin" ]; then
-  out=$("$pytest_bin" 2>&1) || fail 'pytest failed.' "$out"
+  playbook_check 'pytest failed.' "$pytest_bin"
 fi
 
 ruff_bin=$(pick_tool ruff)
 if [ -n "$ruff_bin" ]; then
-  out=$("$ruff_bin" check . 2>&1) || fail 'ruff check failed.' "$out"
+  playbook_check 'ruff check failed.' "$ruff_bin" check .
 fi
 
 mypy_bin=$(pick_tool mypy)
 if [ -n "$mypy_bin" ]; then
   if [ -f mypy.ini ] || [ -f .mypy.ini ] || grep -q '\[tool\.mypy\]' pyproject.toml 2>/dev/null || grep -q '\[mypy\]' setup.cfg 2>/dev/null; then
-    out=$("$mypy_bin" . 2>&1) || fail 'mypy failed.' "$out"
+    playbook_check 'mypy failed.' "$mypy_bin" .
   fi
 fi
 

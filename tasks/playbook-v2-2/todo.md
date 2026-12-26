@@ -52,3 +52,8 @@ The two new document contracts failed first on missing 1.1/1.5 pointers and the 
 
 - Disposable unconditional gateway submission produced duplicate calls and failed replay, expiry, concurrency and validation checks. The SQLite reservation model passed seven behavior tests. The original examples then failed the evidence check. With matching P1-P8 and P8 pending, all eight tests in `test_charges.py` passed.
 - Ran the routine example in E02. The new test failed on surrounding spaces, then both checks passed with `strip().lower()`. The payment example uses only fake records.
+
+### Phase 4
+
+- `bash tests/test_hooks.sh` failed four new cases on byte bounds, unsafe output, denial advice and offline options. Splitting the force-push and prohibited bypass messages fixed the remaining classification failure. All 92 passed under sh and Bash.
+- Go under a network-isolated bubblewrap fixture returned 2 for missing dependencies and 0 with vendored code. Rust has stub coverage. Real Cargo and Dash are unavailable locally. Candidate CI evidence is pending.

@@ -124,7 +124,7 @@ Resume in a fresh session with: `Resume tasks/<issue-or-task-id>/todo.md per AGE
 
 ## Optional hooks
 
-Review [`.claude/settings.json`](.claude/settings.json) and `.claude/hooks/*.sh` before enabling them. Hooks run shell commands with your permissions, require a POSIX shell and `jq` (a core-only install needs neither), and never download missing tools.
+Review [`.claude/settings.json`](.claude/settings.json) and `.claude/hooks/*.sh` before enabling them. Hooks run shell commands with your permissions, require a POSIX shell and `jq` (a core-only install needs neither), and never bootstrap missing tools. Installed commands may fetch dependencies, send registry data, execute project code or write caches. Review these effects in the [installation plan](INSTALL.md) and include the [diagnostics helper](.claude/hooks/diagnostics.inc) for Stop, audit and scan handlers. Omit mutating checks during read-only reviews.
 
 | Hook | Script | Behavior and limits |
 |---|---|---|
@@ -132,7 +132,7 @@ Review [`.claude/settings.json`](.claude/settings.json) and `.claude/hooks/*.sh`
 | `PostToolUse` | `.claude/hooks/format-biome.sh` | Runs installed Biome after Edit/Write with physical containment checks; skips file symlinks and `node_modules` (directory symlinks inside the project are allowed). Not protection against concurrent FS changes or a malicious formatter. |
 | `PostToolUse` | `.claude/hooks/audit-npm.sh` | Runs `npm audit --audit-level=high` after manifest or lockfile edits when npm and its lockfile exist. Reports after the write. |
 | `SessionStart` | `.claude/hooks/session-start.sh` | Prints `tasks/lessons.md`, lists each task's `todo.md`, and adds five commits to context. |
-| `Stop` | `.claude/hooks/stop-verify.sh` | Bounded verification reminder for npm/TypeScript projects: runs `npm test` (when `package.json` defines a non-placeholder `test` script) and available `tsc`, emits up to 30 lines and requests one continuation turn on failure (exit 2), and exits 0 if `jq` is absent or `stop_hook_active` is true. Not proof tests passed; keep CI as the final check. |
+| `Stop` | `.claude/hooks/stop-verify.sh` | Bounded verification reminder for npm/TypeScript projects: runs `npm test` (when `package.json` defines a non-placeholder `test` script) then eligible local `tsc` only after that test passes, emits up to 30 diagnostic lines plus a summary within 8,192 bytes and requests one continuation turn on failure (exit 2), and exits 0 if `jq` is absent or `stop_hook_active` is true. Not proof tests passed; keep CI as the final check. |
 
 Tested templates for Python (`pytest`/`ruff`/`mypy`), Go (`go test`), Rust (`cargo test`), `pnpm` (with Yarn adaptation notes), and local `gitleaks` secret scanning live in [`examples/hooks/README.md`](examples/hooks/README.md).
 

@@ -8,7 +8,12 @@
 # Harness permissions and OS sandboxing remain the security boundary.
 
 block() {
-  echo "Blocked: $1 Ask a human for explicit confirmation (AGENTS.md, Protected actions)." >&2
+  case "$1" in
+    *required*|*input*|*matcher*) advice='Repair the prerequisite or input before retrying.' ;;
+    *prohibited*|*protected*|*bypass*) advice='Use a task branch and respect all required checks.' ;;
+    *) advice='Stop and refer the operation and target to a human.' ;;
+  esac
+  echo "Blocked: $1 $advice (AGENTS.md, Protected actions)." >&2
   exit 2
 }
 
@@ -282,8 +287,11 @@ guard_check_git() {
               shift
               continue
               ;;
-            --force|--force=*|--force-with-lease|--force-with-lease=*|--force-if-includes|--delete|--mirror|--no-verify)
-              block 'Destructive git push or hook bypass.'
+            --force|--force=*|--force-with-lease|--force-with-lease=*|--force-if-includes|--delete|--mirror)
+              block 'Destructive git push.'
+              ;;
+            --no-verify)
+              block 'Bypassing push hooks is prohibited.'
               ;;
             --push-option|--receive-pack|--exec|--repo)
               [ $# -gt 1 ] && shift
