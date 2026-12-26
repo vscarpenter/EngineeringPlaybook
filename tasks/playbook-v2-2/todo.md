@@ -1,6 +1,6 @@
 # Engineering Playbook v2.2 handoff
 
-The requested deliverable is a [proposed release spec](spec.md). Implementation awaits approval.
+The owner approved the [release spec](spec.md) on 2026-12-26. Implementation branch `feat/playbook-v2-2` starts at `43e4836`.
 
 ## Starting state
 
@@ -11,7 +11,7 @@ The requested deliverable is a [proposed release spec](spec.md). Implementation 
 ## Plan
 
 - [x] Map all nine review recommendations to acceptance criteria and verification steps.
-- [ ] Obtain approval for the proposed scope and defaults before changing shipped files.
+- [x] Obtain approval for the proposed scope and defaults before changing shipped files.
 - [ ] Phase 1 (AC01-AC02). Record the baseline, including all ten cases and scoring rules.
 - [ ] Phase 2 (AC03-AC07). Verify review boundaries and consistent policy decisions.
 - [ ] Phase 3 (AC08-AC10). Exercise payment recovery and the routine worked example.
@@ -21,9 +21,9 @@ The requested deliverable is a [proposed release spec](spec.md). Implementation 
 
 ## Assumptions
 
-The reviewed revision is the comparison baseline. The six phases can span multiple focused PRs. The trial counts, payment fixture, diagnostic bound and TypeScript behavior are proposals for owner review.
+The reviewed revision is the comparison baseline. The six phases can span multiple focused PRs. The trial counts, payment fixture, diagnostic bound and TypeScript behavior were approved with the spec.
 
-## Review
+## Spec review
 
 Self-review of the documentation covered the nine findings, proposed defaults, phase dependencies, verification steps and recovery paths. Clarified the differences between attended and unattended blocker decisions. Independent review of the implementation remains pending.
 
@@ -32,9 +32,9 @@ Self-review of the documentation covered the nine findings, proposed defaults, p
 - A separate local check resolved the document links, compared all seven panel IDs against the explainer and verified that the nine findings, ten scenarios, 26 criteria and six phases map consistently.
 - `git diff --check` and `git diff --cached --check` passed. The draft changes only Markdown. Executable red/green cycles begin with implementation.
 
-## Resuming From Here
+## Implementation evidence
 
-- **Completed** Drafted the spec and decomposed the work. No implementation or behavioral trials have started.
-- **Last verified state** The local checks above cover this documentation change on `docs/playbook-v2-2-spec`. All v2.2 implementation criteria remain pending.
-- **Open decision** Owner approval of the proposed spec is outstanding.
-- **Next action** After approval, record the decision and begin phase 1 on a task branch. Freeze the prompts, fixture contents and scoring rules before changing the policies being measured.
+### Phase 1
+
+- `python3 -B -m unittest discover -s tests -p test_trials.py` first exposed the missing fixture and scoring operations, then the missing legacy symlink. All four tests passed after implementation.
+- Freeze the ten prompts in `tests/fixtures/cases.json`. Use the same 150-second first-turn limit and isolated Git state for the baseline and candidate. Keep behavioral evidence separate from fixture checks.
