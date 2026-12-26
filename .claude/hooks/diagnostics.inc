@@ -2,6 +2,8 @@
 # Reserve space for the stage summary within the 8192-byte feedback budget.
 # FD 3 carries only the tool status. jq slurps a bounded tail after EOF,
 # so the status arrives before the filtered text even on shells without pipefail.
+# Keep JSON ASCII inside command substitution. Dash in the C locale can
+# corrupt non-ASCII bytes there. Decode only at the final output boundary.
 playbook_capture() {
   playbook_feedback=$(
     {
@@ -9,7 +11,7 @@ playbook_capture() {
         rc=0
         "$@" 3>&- 2>&1 || rc=$?
         printf '%s\n' "$rc" >&3
-      } | tail -c 8192 | jq -Rrs '
+      } | tail -c 8192 | jq -aRs '
         # Discard a possibly partial record before filtering sensitive fields.
         (utf8bytelength >= 8192) as $cut
         | split("\n")
@@ -38,7 +40,7 @@ playbook_capture() {
 
 playbook_report() {
   if [ -n "$playbook_feedback" ]; then
-    printf '%s\n' "$playbook_feedback" >&2
+    printf '%s\n' "$playbook_feedback" | jq -rj . >&2
   fi
 }
 
