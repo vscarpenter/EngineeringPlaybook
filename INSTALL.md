@@ -6,17 +6,20 @@ One reviewed merge handles both installation and upgrades. Prepare the complete 
 
 ## 1. Read the kit and the project
 
-Clone the kit into a temporary folder, or reuse the clone you already have:
+Use a clean, separate clone of the reviewed revision. For a new clone, substitute the approved release tag or full commit for `<revision>`.
 
 ```bash
 KIT="$(mktemp -d)"
-git clone https://github.com/vscarpenter/EngineeringPlaybook.git "$KIT"
+git clone --no-checkout https://github.com/vscarpenter/EngineeringPlaybook.git "$KIT"
+git -C "$KIT" switch --detach '<revision>'
 git -C "$KIT" rev-parse HEAD
 ```
 
-If the person specified a revision, check it out first and read that revision's guide. Keep the absolute clone path and commit hash; shell variables may not persist between tool calls.
+Report the absolute kit location and resolved commit. Stop on any mismatch. Use only that revision's guide and files. A local clone with no approved revision needs a source decision before installation. Keep the kit outside the target.
 
-At the target repository root, record `git status --short` and inspect existing instructions, settings, skills, and task files. Read the README, any contributing guide, manifests, and CI to identify the stack and safe verification commands. Do not execute project scripts during inventory. Ask if the target is not a Git repository, is not the root, or an installation destination has uncommitted changes.
+At the target Git root record the branch, HEAD, status with all untracked files and index entries. Compare staged and unstaged changes separately. Inventory file contents, modes and symlink targets for every destination. Keep safe local before-images of affected files for recovery. Never copy secrets. Resolve directory links before traversing them. Stop at links leaving the target. Include dirty destinations and uncertain ownership in the plan for explicit resolution.
+
+Read existing instructions, settings, skills, task files, README, contributing guide, manifests and CI to identify safe commands. Do not execute project scripts during inventory. If the target is not a Git root, confirm the intended location. Check the [loader matrix](docs/harnesses.md) and include any project configuration or bridge in the plan. Never edit global loader settings.
 
 The minimal install is `AGENTS.md` plus `.claude/skills/engineering-playbook/` (kept under `.claude/skills/` so all harnesses share one copy without duplicating the reference). Claude Code users also get a Claude bridge and may choose optional hooks (`.claude/settings.json` plus `.claude/hooks/*.sh`) and optional starter companions (`.claude/agents/code-reviewer.md`, `.claude/skills/qspec/`, `.claude/skills/qcheck/`). Other harnesses need no Claude bridge or hooks. Infer the harness from the request and existing setup; include any unresolved choice in the single plan.
 
@@ -24,7 +27,7 @@ Leave this kit's `README.md`, `INSTALL.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `
 
 ## 2. Prepare the merge
 
-Prepare final file contents in scratch space. Preserve the project's formatting, rules, and unrelated files. List rule conflicts in the plan; project rules prevail until the person approves a resolution. Show replacements as well as additions. Do not leave contradictory old and new rules together.
+Prepare final file contents in scratch space. For an identical repeat propose no writes, verify the existing result and leave the record untouched. Preserve the project's formatting, rules, and unrelated files. List rule conflicts in the plan; project rules prevail until the person approves a resolution. Show replacements as well as additions. Do not leave contradictory old and new rules together.
 
 - **Core:** merge the kit into `AGENTS.md`, with the project's existing rules and a final Project section. Fill that section from the project, not the kit's own development commands. List candidate verification commands and their prerequisites; verify them in step 5 before calling them working commands.
 - **Reference:** copy or update `.claude/skills/engineering-playbook/`, retaining intentional local adaptations through the comparison below. Include the kit's LICENSE without changing the project's own license.
@@ -90,7 +93,7 @@ Wait for approval of that concrete plan, unless the person has already approved 
 
 Write the reference/license, core, bridge, optional companions, required `.claude/hooks/diagnostics.inc` helper and selected scripts as approved. Apply adapted `.claude/settings.json` last because changes can take effect during the session. Never briefly install the unadapted kit hooks. Keep any previous INSTALLED_FROM unchanged for now.
 
-Compare the result with the approved diff. Approved replacements are expected; unapproved reformatting, deletion, or changes to other files are not. If a live formatter changes unrelated layout, restore that layout. Preserve pre-existing staged and unstaged changes.
+Log each destination as it changes. Compare the result with the approved diff. Approved replacements are expected; unapproved reformatting, deletion, or changes to other files are not. If a live formatter changes unrelated layout, restore that layout. Preserve pre-existing staged and unstaged changes.
 
 ## 5. Verify
 
@@ -99,14 +102,14 @@ Compare the result with the approved diff. Approved replacements are expected; u
 - If settings were included, parse the final JSON with `jq empty`, inspect every handler, and confirm replaced kit handlers are gone and unrelated project hooks/settings remain. If hooks were omitted, no jq check is needed.
 - Run the planned safe test/lint/type/build commands after inspecting their scripts and lifecycle commands. Never run deploy/publish/migration commands, credential-dependent commands, or live-service checks. Use formatter check mode; do not rewrite source. Record failures or unavailable prerequisites honestly in the Project section.
 - Test changed hook commands in a scratch copy with synthetic stdin and a project root. For Stop, test pass, fail, and continuation; expected exits are 0, 2, and 0. For the command guard, send command strings as JSON only; never execute destructive examples. A missing tool must not trigger a download.
-- Compare `git status --untracked-files=all` with the baseline. Only approved files and expected artifacts may differ.
+- Compare `git status --untracked-files=all`, HEAD, index entries, worktree bytes, modes and symlink targets with the baseline and approved result. Inspect retained hunks in mixed files. Status codes alone can hide lost edits. Only approved files and expected artifacts may differ.
 
 A scratch clone contains committed tracked files only; do not assume it includes local dependencies, uncommitted changes, or is free of accidentally tracked secrets. Do not copy credentials into it.
 
-Do not update provenance if any file differs from the approved merge, a required verification fails, or a decision remains unresolved. Report the incomplete installation and retain the previous record. The person may approve a revised plan that omits an unavailable hook or check; verify that final plan before proceeding.
+Do not update provenance if any file differs from the approved merge, a required verification fails, or a decision remains unresolved. Report the incomplete installation and retain the previous record byte for byte or leave it absent. On retry inventory partial changes again. For recovery propose an approved reverse patch from the before-images that restores only installation-owned changes, including any live handler changes. Recheck local edits and permissions. The person may approve a revised plan that omits an unavailable hook or check; verify that final plan before proceeding.
 
 ## 6. Record and report
 
-Only after step 5 succeeds, write the verified source commit to `.claude/skills/engineering-playbook/INSTALLED_FROM`. Confirm the record matches the clone and include it in the final status comparison. It records the source used for the reviewed merge; local adaptations remain visible in the project diff.
+Only after step 5 succeeds, make the final write if needed. Record the verified source commit to `.claude/skills/engineering-playbook/INSTALLED_FROM`. Confirm the record matches the clone and include it in the final status comparison. It records the source used for the reviewed merge; local adaptations remain visible in the project diff.
 
 Report the revision, changed files, replaced/retained hooks, local adaptations, checks and outcomes, any remaining limitations, and that nothing was committed. List temporary paths and leave them in place. Subsequent work follows the installed core rules.

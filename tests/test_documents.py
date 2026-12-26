@@ -317,6 +317,23 @@ class DocumentContracts(unittest.TestCase):
         self.assertEqual([unescape(name) for name in names],
                          ["<issue-or-task-id>/spec.md", "<issue-or-task-id>/todo.md", "lessons.md"])
 
+    def test_explainer_distinguishes_routine_and_high_risk(self) -> None:
+        page = read(EXPLAINER)
+        self.assertIn('High-risk checklist', page)
+        self.assertIn('For routine work, report', page)
+        self.assertIn('8,192 bytes', page)
+        self.assertNotIn('none downloads anything', page)
+        self.assertIn('A standalone review ends with findings', page)
+        self.assertIn('An authorized maintainer', page)
+        self.assertIn('new dependency or version change', page)
+        self.assertIn('A Stop event grants no permission', page)
+
+    def test_explainer_links_to_specific_panels(self) -> None:
+        page = read(EXPLAINER)
+        self.assertIn('location.hash', page)
+        self.assertIn('"hashchange"', page)
+        self.assertIn('.tree-name, .lives code', page)
+
     def test_explainer_and_reference_state_the_same_version(self) -> None:
         version = re.search(r"^\*\*Version (\d+\.\d+), (\w+ \d{4})\.\*\*", read(REFERENCE), re.MULTILINE)
         self.assertIsNotNone(version)

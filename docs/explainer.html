@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://vscarpenter.github.io/EngineeringPlaybook/og-image.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Engineering Playbook v2.1: Operating rules for AI coding agents. Execution gates: Spec, Verify, Guard, Review.">
+<meta property="og:image:alt" content="Engineering Playbook v2.2: Operating rules for AI coding agents. Execution gates: Spec, Verify, Guard, Review.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Engineering Playbook Explained">
 <meta name="twitter:description" content="Operating rules for AI coding agents: specs, red-green verification, POSIX guard hooks, and independent review.">
@@ -666,6 +666,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 .tree li::before { top: 0; bottom: 0; width: 1px; }
 .tree li::after { top: 1.7rem; width: 1.4rem; height: 1px; }
 .tree li:last-child::before { bottom: auto; height: 1.7rem; }
+.tree-name, .lives code { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .tree-name { font-size: var(--fs-base); }
 .tree-what { color: var(--ink-2); }
 .tree-life { font-size: var(--fs-sm); color: var(--ink-2); }
@@ -798,7 +799,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
   <div class="hero-inner">
     <div>
       <div class="eyebrow-row" data-rise style="--i:0">
-        <p class="eyebrow">Engineering Playbook v2.1 · an explainer</p>
+        <p class="eyebrow">Engineering Playbook v2.2 · an explainer</p>
         <button type="button" class="theme-toggle" id="theme-toggle" hidden>Theme: Auto</button>
       </div>
       <h1 data-rise style="--i:1">What it takes for an agent to say <mark style="--i:3">“done.”</mark></h1>
@@ -840,7 +841,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <div class="prose">
         <p>AI coding agents fail in predictable ways. They guess at unclear requirements, build more than anyone asked for, and report success without proof. They also start every session with no memory of the last one.</p>
         <p>The playbook treats each failure as a process problem. It answers with a mechanism: a spec, a test written first, a committed handoff note, or a hook that blocks the action.</p>
-        <p>It works with any harness. <code>AGENTS.md</code> carries the core rules for Claude Code, Codex, and other agents. <code>CLAUDE.md</code> imports it in one line and adds the notes only Claude Code needs.</p>
+        <p>Verify that your harness loads the project instructions at startup. <code>AGENTS.md</code> carries the core rules for Claude Code, Codex, and other agents. <code>CLAUDE.md</code> imports it in one line and adds the notes only Claude Code needs.</p>
         <p>It also leaves out advice that expires. Notes about how one model behaves go stale in months, so the playbook keeps them out of permanent documents.</p>
       </div>
     </section>
@@ -900,7 +901,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr><th scope="col">Layer</th><th scope="col">File</th><th scope="col">When it loads</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Core rules</th><td><code>AGENTS.md</code> at the repo root</td><td>Always, by the harness</td></tr>
+            <tr><th scope="row">Core rules</th><td><code>AGENTS.md</code> at the repo root</td><td>On startup with a verified loader</td></tr>
             <tr><th scope="row">Claude Code bridge</th><td><code>CLAUDE.md</code> at the repo root</td><td>Always. One import line plus Claude-only notes</td></tr>
             <tr><th scope="row">Project specifics</th><td>The Project section of <code>AGENTS.md</code></td><td>Always</td></tr>
             <tr><th scope="row">Path-scoped rules</th><td><code>.claude/rules/*.md</code></td><td>Only when the agent reads matching files</td></tr>
@@ -915,7 +916,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <h2>How a task moves</h2>
       <p class="refs">Playbook Part 1, Part 3, Part 4</p>
       <div class="prose">
-        <p>High-risk work follows one path. A change is high-risk when it could lose or corrupt user data, or when it changes a public interface, schema, authentication, secrets handling, payments, permissions, infrastructure, CI, or dependencies (1.3). A routine change skips the spec and the reviewer: plan briefly, build test-first, verify, and commit. Most steps leave a file in the repository, so a reviewer or the next session can check the work without asking.</p>
+        <p>High-risk work follows one path. A change is high-risk when it could lose or corrupt user data, or when it changes a public interface, schema, authentication, secrets handling, payments, permissions, infrastructure, CI, dependencies, agent authority, approval rules or hook execution (1.3). A routine change skips the spec and the reviewer: plan briefly, build test-first, verify, and commit. Most steps leave a file in the repository, so a reviewer or the next session can check the work without asking.</p>
       </div>
 
       <ol class="path" role="list">
@@ -974,9 +975,9 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
         <li class="step">
           <div class="step-body">
             <h3>Review</h3>
-            <p>The agent re-reads every changed file and runs the elegance check. A fresh context or a read-only reviewer then reads the supplied diff against the request and the spec. The agent checks each finding, fixes the valid ones, and records the rest. Reviewers get no unrestricted shell; running checks requires an enforced read-only environment.</p>
+            <p>The agent re-reads every changed file and runs the elegance check. A fresh context or a read-only reviewer then reads the supplied diff against the request and the spec. A standalone review ends with findings. Only the authorized implementer may fix them. After a blocking fix, rerun checks and get one scoped re-review. Pause if a blocker remains. Reviewers get no unrestricted shell.</p>
           </div>
-          <div class="step-meta"><span class="label">1.4 · PR description</span><span>Gate: every finding fixed, or declined with a reason. Declining a BLOCKING finding takes evidence.</span></div>
+          <div class="step-meta"><span class="label">1.4 · PR description</span><span>Gate: every finding fixed, or declined with a reason. Declining a BLOCKING finding takes disproof and, in attended mode, human confirmation.</span></div>
         </li>
         <li class="step">
           <div class="step-body">
@@ -1125,7 +1126,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <li>The work touches authentication, secrets, payments, or permissions beyond the ticket.</li>
           <li>It needs new credentials or third-party accounts.</li>
           <li>Two approaches to the same blocker have failed, or a gate has failed three times for the same reason.</li>
-          <li>A needed dependency has not been approved.</li>
+          <li>The task needs a new dependency or version change.</li>
           <li>An independent review raised a BLOCKING finding the agent can neither fix nor disprove with evidence, or one is still open after the re-review.</li>
           <li>The task conflicts with the rules.</li>
           <li>Only a person can clear the next step, such as a denied permission, a sandbox limit, or a hook that asks for confirmation.</li>
@@ -1138,7 +1139,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       <h2>What the hooks check</h2>
       <p class="refs">Playbook 7.5 · .claude/settings.json · .claude/hooks/</p>
       <div class="prose">
-        <p>A configured hook runs at its event whether or not the agent remembers the rule. Its command runs outside the model, but returned task state and diagnostics use context. Each hook acts only on tools the project already has, and none downloads anything.</p>
+        <p>A configured hook runs at its event whether or not the agent remembers the rule. Its command runs outside the model, but returned task state and diagnostics use context. Approve each hook’s commands and effects first. Installed tools can fetch dependencies, run project scripts or write files. Stop can run even on a turn with no edits. A Stop event grants no permission to implement changes. Omit mutating checks for a read-only review.</p>
         <p>These checks are best effort. A shell-text filter cannot recognize every destructive operation. Read the <a href="https://github.com/vscarpenter/EngineeringPlaybook/blob/main/README.md#optional-hooks">prerequisites and limits</a>, and configure harness permissions and sandboxing for the access the agent needs.</p>
       </div>
 
@@ -1158,7 +1159,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr>
               <th scope="row"><code>PostToolUse</code></th>
               <td>After Edit and Write tool calls</td>
-              <td>Formats files contained in the project when Biome is installed. When <code>package.json</code> or its lockfile changes, runs <code>npm audit</code>.</td>
+              <td>Formats files contained in the project when Biome is installed. When <code>package.json</code> or its lockfile changes, <code>npm audit</code> sends dependency data to the configured registry.</td>
               <td><span class="exit exit--block">exit 2</span><br>When the audit fails. The write stands, and the agent sees why.</td>
             </tr>
             <tr>
@@ -1170,7 +1171,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
             <tr>
               <th scope="row"><code>Stop</code></th>
               <td>When the agent tries to finish</td>
-              <td>Runs <code>npm test</code> when <code>package.json</code> has a test script, then the type check when TypeScript is installed, returning up to 30 lines of failure output.</td>
+              <td>Runs <code>npm test</code> for a real test script. Only after it passes, with <code>tsconfig.json</code> and a local <code>tsc</code>, does the type check run. TypeScript-only projects need a separate check.</td>
               <td><span class="exit exit--block">exit 2</span><br>Asks the agent to continue once; exits 0 when <code>jq</code> is absent or <code>stop_hook_active</code> is true.</td>
             </tr>
           </tbody>
@@ -1178,7 +1179,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       </div>
 
       <div class="prose prose--after">
-        <p>Exit 0 lets the action continue. On <code>PreToolUse</code>, exit 2 blocks the call and sends the error to the model. On <code>PostToolUse</code>, the write already happened, so the error is feedback. On <code>Stop</code>, it asks the agent to continue; a subsequent call with <code>stop_hook_active</code> passes without another check. This is a bounded reminder. A blocked handoff must name unresolved failures and must not claim successful completion.</p>
+        <p>Exit 0 lets the action continue. On <code>PreToolUse</code>, exit 2 blocks the call and sends the error to the model. On <code>PostToolUse</code>, the write already happened, so the error is feedback. On <code>Stop</code>, it asks the agent to continue; a subsequent call with <code>stop_hook_active</code> passes without another check. Failure feedback includes up to 30 diagnostic lines and a summary within 8,192 bytes. A skipped check proves nothing. A blocked handoff must name unresolved failures and must not claim successful completion.</p>
       </div>
       <blockquote class="rule">
         <p class="rule-ref">Playbook 7.5</p>
@@ -1199,12 +1200,12 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
           <li>
             <code class="tree-name">&lt;issue-or-task-id&gt;/spec.md</code>
             <span class="tree-what">The contract for one high-risk piece of work.</span>
-            <span class="tree-life"><span class="label">Lifetime</span> Per task. Moves to <code>docs/specs/</code> on merge if it is worth keeping.</span>
+            <span class="tree-life"><span class="label">Lifetime</span> An authorized maintainer can archive useful specs in <code>docs/specs/</code> after merge.</span>
           </li>
           <li>
             <code class="tree-name">&lt;issue-or-task-id&gt;/todo.md</code>
             <span class="tree-what">The plan, progress, assumptions, and a review section, for a task that needs a handoff.</span>
-            <span class="tree-life"><span class="label">Lifetime</span> Per task. The folder is deleted when the task closes.</span>
+            <span class="tree-life"><span class="label">Lifetime</span> An authorized maintainer handles cleanup. Recursive deletion requires confirmation.</span>
           </li>
           <li>
             <code class="tree-name">lessons.md</code>
@@ -1256,9 +1257,10 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 
     <section class="section" id="done">
       <h2>The definition of done</h2>
-      <p class="refs">Playbook Part 5</p>
+      <p class="refs">Playbook Part 5 · High-risk checklist</p>
       <div class="prose">
-        <p>The path ends at a checklist. Record evidence or a justified <b>N/A</b> for each item. Acceptance criteria always need verification; N/A is for inapplicable checks, such as accessibility on a backend-only change.</p>
+        <p>For routine work, report what changed, checks run, results and remaining gaps. A failed or missing required check keeps the task pending.</p>
+        <p>For high-risk work, record evidence or a justified <b>N/A</b> for each item. Acceptance criteria always need verification; N/A is for inapplicable checks, such as accessibility on a backend-only change.</p>
       </div>
 
       <div class="done">
@@ -1301,7 +1303,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
         <dl class="deflist">
           <div><dt><code>AGENTS.md</code></dt><dd>The shared core, plus a Project section for each repository to fill in.</dd></div>
           <div><dt><code>CLAUDE.md</code></dt><dd>Imports <code>AGENTS.md</code> and adds Claude-only notes.</dd></div>
-          <div><dt><code>.claude/settings.json</code> + <code>.claude/hooks/</code></dt><dd>Five modular POSIX hook scripts across four events, plus multi-stack recipes in <code>examples/hooks/</code>.</dd></div>
+          <div><dt><code>.claude/settings.json</code> + <code>.claude/hooks/</code></dt><dd>Five modular POSIX hook scripts and a shared diagnostics helper across four events, plus multi-stack recipes in <code>examples/hooks/</code>.</dd></div>
           <div><dt><code>.claude/skills/engineering-playbook/</code></dt><dd>The routing table (<code>SKILL.md</code>) and full reference, opened only as needed.</dd></div>
           <div><dt><code>.claude/agents/code-reviewer.md</code></dt><dd>Read-only skeptical reviewer subagent wired to Playbook 6.2.</dd></div>
           <div><dt><code>.claude/skills/qspec/</code>, <code>qcheck/</code></dt><dd>Starter skills for high-risk specs (1.3) and independent reviews (1.4).</dd></div>
@@ -1323,7 +1325,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
   <div class="foot-inner">
     <p class="closing">“Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.”</p>
     <div class="foot-meta">
-      <small>Vinny Carpenter, Engineering Playbook v2.1, December 2026. Every quotation on this page comes from the playbook reference.</small>
+      <small>Vinny Carpenter, Engineering Playbook v2.2, December 2026. Every quotation on this page comes from the playbook reference.</small>
       <a class="foot-link mono" href="https://vinny.dev" rel="noopener">vinny.dev</a>
     </div>
   </div>
@@ -1393,9 +1395,18 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       if (moveFocus) tabs[index].focus();
     };
 
+    const activate = (index, moveFocus) => {
+      select(index, moveFocus);
+      const hash = "#" + panels[index].id;
+      if (hash === location.hash) return;
+      // Keep keyboard navigation from adding a history entry for every arrow.
+      if (moveFocus) history.replaceState(history.state, "", hash);
+      else history.pushState(history.state, "", hash);
+    };
+
     list.addEventListener("click", (event) => {
       const tab = event.target.closest('[role="tab"]');
-      if (tab) select(tabs.indexOf(tab), false);
+      if (tab) activate(tabs.indexOf(tab), false);
     });
 
     list.addEventListener("keydown", (event) => {
@@ -1412,7 +1423,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
       }[event.key];
       if (next === undefined) return;
       event.preventDefault();
-      select(next, true);
+      activate(next, true);
     });
 
     // The tablist is a column from 60rem up and wrapped rows below. Keep this
@@ -1424,7 +1435,19 @@ tbody tr:hover { background: color-mix(in srgb, var(--paper-raised) 70%, transpa
 
     ledger.prepend(list);
     ledger.classList.add("is-enhanced");
-    select(0, false);
+    // Reveal deep links before scrolling. Leave other section anchors alone.
+    const showFragment = () => {
+      const index = panels.findIndex(panel => "#" + panel.id === location.hash);
+      if (index < 0) return false;
+      select(index, false);
+      panels[index].scrollIntoView({ block: "start" });
+      return true;
+    };
+    if (!showFragment()) select(0, false);
+    window.addEventListener("hashchange", () => {
+      if (!location.hash) select(0, false);
+      else showFragment();
+    });
   }
 
   // Marks swipe once as they enter view. A scroll-scrubbed fill can stop halfway.

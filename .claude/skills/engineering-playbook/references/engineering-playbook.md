@@ -1,14 +1,14 @@
 # Engineering Playbook
 
-**Version 2.1, December 2026.** Supersedes Engineering Playbook 2.0 and 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. See `CHANGELOG.md` and Git history for version changes and upgrade notes.
+**Version 2.2, December 2026.** Supersedes Engineering Playbook 2.1, 2.0 and 1.0, which superseded *Code Standards & Agentic Guidance v14.0*. See `CHANGELOG.md` and Git history for version changes and upgrade notes.
 
-**Purpose.** How software gets specified, built, verified, and handed off in these repositories, whether the hands on the keyboard belong to a human or to an AI coding agent. This is the full reference. Agents load the distilled core (`AGENTS.md`) on every session and open this document when a section applies. Humans read this end to end once, then Parts 6 and 7 as needed.
+**Purpose.** How software gets specified, built, verified, and handed off in these repositories, whether the hands on the keyboard belong to a human or to an AI coding agent. This is the full reference. Configured agents load the distilled core (`AGENTS.md`) on every session and open this document when a section applies. Humans read this end to end once, then Parts 6 and 7 as needed.
 
 ## How this document is deployed
 
 | Layer | File | Audience | When it loads |
 |---|---|---|---|
-| Core rules | `AGENTS.md` at the repo root | Every coding agent (Claude Code, Codex, others) | Always, by the harness |
+| Core rules | `AGENTS.md` at the repo root | Agents with a verified loader | At session start |
 | Claude Code bridge | `CLAUDE.md` at the repo root | Claude Code | Always. Contains `@AGENTS.md` plus Claude-only notes |
 | Project specifics | The **Project** section at the end of `AGENTS.md` | Agents | Always |
 | Path-scoped rules | `.claude/rules/*.md` | Claude Code | Only when matching files are read |
@@ -480,15 +480,16 @@ Confirm before proceeding.
 
 ## Part 7: Human Playbook: Agent Primitives
 
-Reusable building blocks: skills, path-scoped rules, memory files, subagents, and mechanical hooks. If you repeat an instruction more than once a day, turn it into one of these instead of retyping prompts. Claude Code file locations are shown below (verified December 2026; re-check harness docs as events such as `PreCompact` and `SubagentStop` evolve).
+Reusable building blocks: skills, path-scoped rules, memory files, subagents, and mechanical hooks. If you repeat an instruction more than once a day, turn it into one of these instead of retyping prompts. Keep the core in one place. Verify discovery in a new session with a distinctive project command, then repeat with that command removed. Inspect initial context or tool calls to distinguish automatic loading from manual lookup. The kit’s `docs/harnesses.md` records versions and limitations.
 
-| Primitive | Claude Code | Codex / OpenCode | Cursor | Antigravity / Gemini CLI |
-|---|---|---|---|---|
-| Always-on core | `CLAUDE.md` (`@AGENTS.md`) | `AGENTS.md` | `.cursor/rules/` or `AGENTS.md` | `AGENTS.md` / `GEMINI.md` |
-| On-demand skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/` or `AGENTS.md` pointer | Rules / commands | `.agents/skills/` or `AGENTS.md` pointer |
-| Path-scoped rules | `.claude/rules/*.md` | Directory `AGENTS.md` | `.cursor/rules/*.mdc` | Workspace rules |
-| Subagents | `.claude/agents/*.md` | Subagent config / harness runner | Subagent / task runner | Built-in / custom subagents |
-| Mechanical checks | `.claude/settings.json` + `.claude/hooks/*.sh` | Harness sandbox + CI / Git hooks | Harness permissions + CI | Sandbox + CI / Git hooks |
+| Harness | Project instructions | Optional capabilities or setup to verify |
+|---|---|---|
+| Claude Code | Root `CLAUDE.md` imports `@AGENTS.md`. A nested `.claude/CLAUDE.md` uses `@../AGENTS.md` | Skills, scoped rules, reviewer and approved settings hooks |
+| Codex | Root `AGENTS.md` | Follow the shared reference path. Use harness permissions and CI |
+| OpenCode | Test root `AGENTS.md` discovery | Use the shared reference and project checks |
+| Cursor | Test `AGENTS.md` or an approved project rule pointing to it | Verify rule scope and project checks |
+| Antigravity | Verify workspace rule loading and propose a pointer to `AGENTS.md` if needed | Test in the intended workspace |
+| Gemini CLI | Check `GEMINI.md` or configure project `context.fileName` to include `AGENTS.md` | Preserve other configured filenames. Verify discovery before relying on it |
 
 ### 7.1 Skills (`.claude/skills/<name>/SKILL.md`)
 
@@ -521,7 +522,7 @@ All handlers return `ApiResult<T>`. Validate input with the schemas in `src/api/
 ### 7.3 Memory files (`CLAUDE.md`, `AGENTS.md`)
 
 - Keep `CLAUDE.md` under 200 lines. Move procedures to skills and directory conventions to rules.
-- Claude Code reads `CLAUDE.md`, not `AGENTS.md`. Codex and several other agents read `AGENTS.md`. Keep one source of truth: put the shared rules in `AGENTS.md` and make `CLAUDE.md` import it with a line containing `@AGENTS.md`, followed by Claude-only notes. A symlink (`ln -s AGENTS.md CLAUDE.md`) also works when there is nothing Claude-specific to add.
+- For the root Claude Code bridge, put the shared rules in `AGENTS.md` and make `CLAUDE.md` import it with a line containing `@AGENTS.md`, followed by Claude-only notes. A symlink (`ln -s AGENTS.md CLAUDE.md`) also works when there is nothing Claude-specific to add.
 - A global `~/.claude/CLAUDE.md` holds rules that apply to every repository. Keep it to a screen.
 
 ### 7.4 Subagents (`.claude/agents/*.md`)
@@ -619,4 +620,4 @@ The kit's `.claude/settings.json` and `.claude/hooks/*.sh` scripts are the canon
 
 > Code should be safe to modify, easy to reason about, and boring to maintain. When in doubt, simplify.
 >
-> Vinny Carpenter, Engineering Playbook v2.1
+> Vinny Carpenter, Engineering Playbook v2.2
