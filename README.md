@@ -61,7 +61,7 @@ Repository-only files stay behind on install: this README, `INSTALL.md`, `CHANGE
 
 Use these directly in any harness (Claude Code also provides `/engineering-playbook`, plus `/qspec` and `/qcheck` when optional companions are installed). Wrap any pasted issue text, logs, or diffs in labeled tags (for example `<issue>...</issue>` or `<diff>...</diff>`) and state what to do with them.
 
-**1. Scope and spec first** (high-risk applies when a change could lose or corrupt user data, or touches a public interface, persisted schema, auth, secrets, payments, permissions, infrastructure, CI, or dependencies):
+**1. Plan only, with a spec for high-risk work** (high-risk applies when a change could lose or corrupt user data, or touches a public interface, persisted schema, auth, secrets, payments, permissions, infrastructure, CI, dependencies, agent authority, approval rules or hook execution):
 
 ```text
 Follow AGENTS.md. Assess risk for [issue or feature].
@@ -72,7 +72,9 @@ Constraints, Edge Cases, Out of Scope, Data-Loss Recovery (if applicable),
 Acceptance Criteria, and Test Stubs or verification steps. Wait for approval before editing code.
 ```
 
-**2. Implement with proof (attended or unattended):**
+For a routine implementation, go directly to prompt 2. For example, ask the agent to fix the internal label helper, preserve interior spaces and verify the result locally.
+
+**2. Implement with proof (attended or unattended)**
 
 ```text
 Follow AGENTS.md and implement [task or tasks/<issue-or-task-id>/spec.md].
@@ -88,13 +90,16 @@ Change `Mode: attended` to `Mode: unattended` for hands-off runs: the agent may 
 **3. Independent review before PR** (run in a fresh session, or in Claude Code via the optional `/qcheck` skill, which delegates to the read-only `code-reviewer` subagent; pass the verbatim original request, not a summary, plus spec, diff, and verification output):
 
 ```text
-Review the diff against the verbatim original request, tasks/<issue-or-task-id>/spec.md
+Review [committed PR / local changes / both]. State base, head, paths and gaps.
+For a PR inspect git diff <base>...HEAD. For local work inspect staged and
+unstaged patches separately and relevant new files. Supply actual patches.
+Review against the verbatim original request, tasks/<issue-or-task-id>/spec.md
 (if high-risk), and verification output as a skeptical staff engineer.
 Report ALL findings tagged BLOCKING, IMPORTANT, or NIT; do not filter or self-censor.
 Flag where the spec departs from the request. Tie each finding to a file:line, spec criterion,
 or missing test, give the concrete change to make, and state a concrete failure scenario where
 one exists (required for every BLOCKING finding). Check correctness, compatibility, failure
-paths, recovery, security, test/red-green evidence, and unjustified dependencies. Do not edit files.
+paths, recovery, security, test/red-green evidence, and unjustified dependencies. Return findings only. No edits, notes, commits or PR updates.
 ```
 
 **4. Hand off or resume across sessions (Playbook 1.6):**
@@ -114,7 +119,7 @@ Resume in a fresh session with: `Resume tasks/<issue-or-task-id>/todo.md per AGE
 ## Getting the most out of it
 
 - **Read the full reference once** ([engineering-playbook.md](.claude/skills/engineering-playbook/references/engineering-playbook.md)), then consult **Part 6** (five prompt templates and anti-patterns) and **Part 7** (multi-harness primitive mapping) as needed.
-- **Keep context lean:** prune `tasks/lessons.md` to one screen (unattended runs propose lessons in the PR), archive durable specs to `docs/specs/` and delete `tasks/<issue-or-task-id>/` on merge, and graduate repeated prose rules into hooks or CI.
+- **Keep context lean:** prune `tasks/lessons.md` to one screen (unattended runs propose lessons in the PR), leave archival in `docs/specs/` and task cleanup to an authorized maintainer under the protected-action rules, and graduate repeated prose rules into hooks or CI.
 - **Extend per project when needed:** add Claude Code path-scoped rules in `.claude/rules/` (example: [`.claude/rules/explainer.md`](.claude/rules/explainer.md)), stack hooks from [`examples/hooks/README.md`](examples/hooks/README.md), or targeted subagents (`build-validator`, `security-reviewer`, `verify-app`).
 
 ## Optional hooks

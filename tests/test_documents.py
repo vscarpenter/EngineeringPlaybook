@@ -40,6 +40,28 @@ def section(document: str, heading: str) -> str:
 
 
 class DocumentContracts(unittest.TestCase):
+    def test_core_routes_first_write_and_precommit(self) -> None:
+        core = read(CORE)
+        self.assertIn("Playbook 1.1", core)
+        self.assertIn("Playbook 1.5", core)
+        reference = read(REFERENCE)
+        self.assertNotIn("Agents can install packages autonomously", reference)
+        self.assertNotIn("or quarantine with", reference)
+        self.assertIn("Plan only", read(README))
+
+    def test_review_only_stops_before_authorized_repairs(self) -> None:
+        check = read(ROOT / ".claude/skills/qcheck/SKILL.md")
+        review, separator, repair = check.partition("## Authorized implementation only")
+        self.assertTrue(separator)
+        for source in ("git diff <base>...HEAD", "git diff --cached", "`git diff`",
+                       "git status --short --untracked-files=all", "untracked", "actual patch"):
+            self.assertIn(source, review)
+        self.assertIn("Stop here", review)
+        self.assertNotRegex(review, r"Fix valid findings|Record all resolved")
+        self.assertIn("human confirmation", repair)
+        self.assertIn("one scoped re-review", repair)
+        self.assertIn("separate authorization", repair)
+
     def test_explainer_checklist_matches_reference(self) -> None:
         reference = section(read(REFERENCE), "Part 5: Definition of Done")
         expected = [item.replace("`", "") for item in
