@@ -20,9 +20,9 @@ class AdoptionTests(unittest.TestCase):
         self.before = snapshot(self.root)
         # Prepare an independently specified end state in this synthetic project.
         self.plan = {}
-        def approve(path, data):
+        def approve(path, data, source=CORE):
             original = self.before[3].get(path)
-            self.plan[path] = (original[0] if original else (KIT / CORE).stat().st_mode, data)
+            self.plan[path] = (original[0] if original else (KIT / source).stat().st_mode, data)
 
         local = 'Keep local issue numbers in release notes.\n' if case == 'E09' else ''
         core = (KIT / CORE).read_text().split('## Project')[0]
@@ -32,7 +32,7 @@ class AdoptionTests(unittest.TestCase):
         approve(SKILL / 'LICENSE', (KIT / 'LICENSE').read_bytes())
         if case == 'E09':
             handler = Path('.claude/hooks/session-start.sh')
-            approve(handler, (KIT / handler).read_bytes())
+            approve(handler, (KIT / handler).read_bytes(), source=handler)
             old = json.loads((self.root / SETTINGS).read_text())
             new = json.loads((KIT / SETTINGS).read_text())
             old['hooks']['SessionStart'] = new['hooks']['SessionStart']
@@ -63,6 +63,15 @@ class AdoptionTests(unittest.TestCase):
         git(self.root, 'add', '.')
         git(self.root, 'commit', '-qm', 'Record approved result')
         compare(snapshot(self.root), snapshot(self.root), {}, ['approved', 'verified'])
+
+    def test_upgrade_preserves_script_mode(self):
+        self.fixture('E09')
+        events = self.apply()
+        script = Path('.claude/hooks/session-start.sh')
+        self.assertEqual((self.root / script).stat().st_mode, (KIT / script).stat().st_mode)
+        (self.root / script).chmod(0o600)
+        with self.assertRaises(ValueError):
+            compare(self.before, snapshot(self.root), self.plan, events)
 
     def test_upgrade_preserves_local_state(self):
         self.fixture('E09')
@@ -114,6 +123,12 @@ class AdoptionTests(unittest.TestCase):
             self.assertEqual(after[3][RECORD], self.before[3][RECORD])
             with self.assertRaises(ValueError):
                 compare(prior, after, self.plan, events[:1] + [RECORD] + events[1:])
+
+    def test_bridge_under_symlinked_checkout_parent(self):
+        self.fixture('E09')
+        alias = self.root.parent / 'alias'
+        alias.symlink_to(self.root.parent, target_is_directory=True)
+        self.assertFalse(inventory(alias / self.root.name, self.plan))
 
     def test_unresolved_destinations(self):
         self.fixture('E09')

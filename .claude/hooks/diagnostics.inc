@@ -17,11 +17,16 @@ playbook_capture() {
         | split("\n")
         | if $cut then .[1:] else . end
         | if .[-1] == "" then .[:-1] else . end
-        | .[-30:]
         | map(gsub("\u001b\\[[0-9;]*[A-Za-z]"; "")
-              | gsub("[\u0000-\u001f\u007f-\u009f]"; "")
-              | if test("authorization|bearer |password|secret|token|api[-_ ]?key|private key|cookie"; "i")
-                then "[redacted]" else . end)
+              | gsub("[\u0000-\u001f\u007f-\u009f]"; ""))
+        # A bounded tail can contain just one end of a multiline key.
+        # Check the whole buffer before selecting its last 30 lines.
+        | if any(.[]; test("-----+(BEGIN|END) [^-]*PRIVATE KEY"; "i"))
+          then ["[redacted]"]
+          else .[-30:]
+            | map(if test("authorization|bearer |password|secret|token|api[-_ ]?key|private key|cookie|_auth|://[^\\s/]+@|^[A-Za-z0-9+/]{48,}={0,2}$"; "i")
+                  then "[redacted]" else . end)
+          end
         | reduce reverse[] as $line ("";
             if ($line | utf8bytelength) + utf8bytelength < 7800
             then $line + "\n" + . else . end)'

@@ -8,7 +8,7 @@ Copy the [shared diagnostics helper](../../.claude/hooks/diagnostics.inc) and th
 | `go-verify.sh` | `Stop` | `jq`, `go`, `go.mod` | Runs `go test ./...` and emits up to 30 lines on failure. |
 | `rust-verify.sh` | `Stop` | `jq`, `cargo`, `Cargo.toml` | Runs `cargo test` and emits up to 30 lines on failure. |
 | `pnpm-audit.sh` | `PostToolUse` (`Edit|Write`) | `jq`, `pnpm`, `pnpm-lock.yaml` | Runs `pnpm audit --audit-level=high` after edits to `package.json` or `pnpm-lock.yaml`. See script header for Yarn Classic/Berry adaptation. |
-| `secret-scan.sh` | `PreToolUse` (`Bash`) | `jq`, `gitleaks` (v8.19+) | Runs `gitleaks git --pre-commit --staged --redact --no-banner` before `git commit` calls so raw secrets never enter context. |
+| `secret-scan.sh` | `PreToolUse` (`Bash`) | `jq`, `gitleaks` (v8.19+) | Runs `gitleaks git --pre-commit --staged --redact --no-banner` before `git commit` calls to reduce exposure. Redaction is best effort. Omit handlers whose output cannot be safely shared. |
 
 ## Effects and offline execution
 

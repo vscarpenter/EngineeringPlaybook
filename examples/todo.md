@@ -24,7 +24,7 @@ Run `python3 -B -m unittest discover -s tests -p test_charges.py`. An unconditio
 | P4 | Observed | Lost reply, simulated 5xx and crash each recovered the original receipt |
 | P5 | Observed | Pending survived cleanup and retry. One provider call |
 | P6 | Observed | At 24 hours both cleanup schedules rejected the key |
-| P7 | Observed | Both ledger rows survived index creation and reversal. Confirmed replay and pending behavior were unchanged |
+| P7 | Observed | Before, during and after the index change, both readers preserved the confirmed and pending rows. Replay left one accepted operation totaling 40 and two provider calls |
 | P8 | Pending | The owner must confirm lookup guarantees, retention and the write-pause procedure |
 
 ## Review
