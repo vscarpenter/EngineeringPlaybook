@@ -32,8 +32,16 @@ esac
 [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ] || exit 0
 command -v npm >/dev/null 2>&1 || exit 0
 
-npm audit --audit-level=high >&2 || {
-  echo 'npm audit failed or found issues. Resolve them before continuing.' >&2
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
   exit 2
 }
-exit 0
+. ./.claude/hooks/diagnostics.inc
+
+if playbook_capture npm audit --audit-level=high; then
+  playbook_report
+  exit 0
+fi
+playbook_report
+echo 'npm audit failed or found issues. The edit stands. Review the result or report pending.' >&2
+exit 2

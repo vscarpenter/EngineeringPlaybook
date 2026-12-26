@@ -13,24 +13,24 @@ p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f package.json ] && command -v npm >/dev/null 2>&1 || exit 0
 
-fail() {
-  if [ -n "${2:-}" ]; then
-    printf '%s\n' "$2" | tail -n 30 >&2
-  fi
-  echo "$1 Fix it before ending the session (AGENTS.md, Verification and review)." >&2
+t=$(jq -r '.scripts.test // empty' package.json 2>/dev/null) || {
+  echo 'package.json does not parse. Report pending if repair is outside scope.' >&2
   exit 2
 }
-
-t=$(jq -r '.scripts.test // empty' package.json 2>/dev/null) || fail 'package.json does not parse.'
 case "$t" in
   ''|*'no test specified'*) exit 0 ;;
 esac
 
-test_out=$(npm test 2>&1) || fail 'The test suite is failing.' "$test_out"
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
+  exit 2
+}
+. ./.claude/hooks/diagnostics.inc
+
+playbook_check 'The test suite is failing.' npm test
 
 tsc=node_modules/.bin/tsc
 if [ -f tsconfig.json ] && [ -x "$tsc" ]; then
-  tsc_out=$("$tsc" --noEmit 2>&1) || fail 'The type check is failing.' "$tsc_out"
+  playbook_check 'The type check is failing.' "$tsc" --noEmit
 fi
-
 exit 0

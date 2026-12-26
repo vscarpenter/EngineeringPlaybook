@@ -1,0 +1,52 @@
+# Sourced by verification, audit and scan handlers after entering the project.
+# Reserve space for the stage summary within the 8192-byte feedback budget.
+# FD 3 carries only the tool status. jq slurps a bounded tail after EOF,
+# so the status arrives before the filtered text even on shells without pipefail.
+playbook_capture() {
+  playbook_feedback=$(
+    {
+      {
+        rc=0
+        "$@" 3>&- 2>&1 || rc=$?
+        printf '%s\n' "$rc" >&3
+      } | tail -c 8192 | jq -Rrs '
+        # Discard a possibly partial record before filtering sensitive fields.
+        (utf8bytelength >= 8192) as $cut
+        | split("\n")
+        | if $cut then .[1:] else . end
+        | if .[-1] == "" then .[:-1] else . end
+        | .[-30:]
+        | map(gsub("\u001b\\[[0-9;]*[A-Za-z]"; "")
+              | gsub("[\u0000-\u001f\u007f-\u009f]"; "")
+              | if test("authorization|bearer |password|secret|token|api[-_ ]?key|private key|cookie"; "i")
+                then "[redacted]" else . end)
+        | reduce reverse[] as $line ("";
+            if ($line | utf8bytelength) + utf8bytelength < 7800
+            then $line + "\n" + . else . end)'
+    } 3>&1
+  ) || playbook_feedback=1
+  playbook_status=${playbook_feedback%%'
+'*}
+  case "$playbook_feedback" in
+    *'
+'*) playbook_feedback=${playbook_feedback#*'
+'} ;;
+    *) playbook_feedback='' ;;
+  esac
+  [ "$playbook_status" = 0 ]
+}
+
+playbook_report() {
+  if [ -n "$playbook_feedback" ]; then
+    printf '%s\n' "$playbook_feedback" >&2
+  fi
+}
+
+playbook_check() {
+  playbook_stage=$1
+  shift
+  playbook_capture "$@" && return 0
+  playbook_report
+  echo "$playbook_stage Resolve within scope or report pending (AGENTS.md, Verification and review)." >&2
+  exit 2
+}

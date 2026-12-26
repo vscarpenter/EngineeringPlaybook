@@ -56,6 +56,7 @@ new_project() { # new_project [folder name]
   mkdir -p "$BIN" "$PROJ/src"
   if [ -d "$HOOKS_DIR" ]; then
     mkdir -p "$PROJ/.claude/hooks"
+    cp "$HOOKS_DIR"/*.inc "$PROJ/.claude/hooks/"
     cp "$HOOKS_DIR"/*.sh "$PROJ/.claude/hooks/" 2>/dev/null || true
   fi
   : >"$PROJ/src/a.js"
@@ -1296,6 +1297,86 @@ should_run_secret_scan_example_hook_with_local_gitleaks_only() {
     expect_err "leaks found"
     expect_called "gitleaks [git] [--pre-commit] [--staged] [--redact] [--no-banner]"
   done
+}
+
+should_bound_failure_bytes_and_lines() {
+  js_project
+  with_lockfile
+  cat > "$BIN/npm" <<'STUB'
+#!/bin/sh
+printf '%65536s' x
+printf '\nAuthorization: Bearer synthetic-marker\nTOKEN=synthetic-marker\n'
+printf '\033[31mrecent diagnostic ü\033[0m'
+exit 7
+STUB
+  for event in "$STOP" "$AUDIT"; do
+    run_hook "$event" "$(wrote "$PROJ/package.json")"
+    expect_status 2
+    expect_err "recent diagnostic ü"
+    [ "$(wc -c <"$PROJ/.err")" -le 8192 ] || problem "more than 8192 bytes"
+    [ "$(wc -l <"$PROJ/.err")" -le 31 ] || problem "more than 31 lines"
+    ! grep -Eq "synthetic-marker|"$'\033' "$PROJ/.err" || problem "unsafe text emitted"
+  done
+}
+
+should_keep_failure_status_after_truncation() {
+  js_project
+  for cmd in 'exit 7' 'printf "%65536s" x; exit 1' 'kill -TERM $$'; do
+    printf '#!/bin/sh\n%s\n' "$cmd" > "$BIN/npm"
+    run_hook "$STOP" '{}'
+    expect_status 2
+    expect_err "test suite"
+    expect_err "report"
+    [ "$(wc -c <"$PROJ/.err")" -le 8192 ] || problem "oversized failure"
+  done
+  stub "$BIN/npm" 0
+  run_hook "$STOP" '{}'
+  expect_status 0
+}
+
+should_document_typecheck_skip_without_test_script() {
+  js_project
+  with_typescript 1
+  echo '{}' > "$PROJ/package.json"
+  run_hook "$STOP" '{}'
+  expect_status 0
+  expect_no_calls
+}
+
+should_distinguish_guard_denial_reasons() {
+  new_project
+  run_hook "$PRE" "$(ran 'git commit --no-verify')"
+  expect_status 2
+  expect_err "prohibited"
+  ! grep -qi confirmation "$PROJ/.err" || problem "confirmation cannot clear a hard denial"
+  run_hook "$PRE" "$(ran 'git push --force')"
+  expect_status 2
+  expect_err "human"
+  run_hook "$PRE" 'invalid'
+  expect_status 2
+  expect_err "input"
+  ! grep -qi confirmation "$PROJ/.err" || problem "invalid input needs repair"
+  rm "$PROJ/.claude/hooks/guard-bash.sh"
+  run_hook "$PRE" "$(ran 'git status')"
+  expect_status 2
+  expect_err "Restore"
+}
+
+should_restrict_dependency_resolution_on_request() {
+  new_project
+  echo 'module example.invalid/test' > "$PROJ/go.mod"
+  echo '[package]' > "$PROJ/Cargo.toml"
+  stub "$BIN/cargo" 0
+  stub "$BIN/go" 0
+  cat > "$BIN/go" <<'STUB'
+#!/bin/sh
+[ "$GOTOOLCHAIN" = local ] && [ "$GOPROXY" = off ] && [ "$GONOPROXY" = none ] || exit 7
+STUB
+  for script in go rust; do
+    run_hook "PLAYBOOK_OFFLINE=1; . \"$ROOT/examples/hooks/$script-verify.sh\"" '{}'
+    expect_status 0
+  done
+  expect_called "cargo [test] [--frozen]"
 }
 
 for name in FORMAT AUDIT STOP SESSION PRE; do

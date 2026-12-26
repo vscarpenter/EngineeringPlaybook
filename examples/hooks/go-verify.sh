@@ -11,10 +11,14 @@ p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f go.mod ] && command -v go >/dev/null 2>&1 || exit 0
 
-out=$(go test ./... 2>&1) || {
-  printf '%s\n' "$out" | tail -n 30 >&2
-  echo 'go test failed. Fix it before ending the session (AGENTS.md, Verification and review).' >&2
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
   exit 2
 }
+. ./.claude/hooks/diagnostics.inc
 
+if [ "${PLAYBOOK_OFFLINE:-0}" = 1 ]; then
+  export GOTOOLCHAIN=local GOPROXY=off GONOPROXY=none
+fi
+playbook_check 'go test failed or prerequisites are unavailable.' go test ./...
 exit 0

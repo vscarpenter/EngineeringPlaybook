@@ -11,10 +11,15 @@ p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f Cargo.toml ] && command -v cargo >/dev/null 2>&1 || exit 0
 
-out=$(cargo test 2>&1) || {
-  printf '%s\n' "$out" | tail -n 30 >&2
-  echo 'cargo test failed. Fix it before ending the session (AGENTS.md, Verification and review).' >&2
+[ -r .claude/hooks/diagnostics.inc ] || {
+  echo 'Check unavailable. Restore .claude/hooks/diagnostics.inc and report pending.' >&2
   exit 2
 }
+. ./.claude/hooks/diagnostics.inc
 
+set --
+if [ "${PLAYBOOK_OFFLINE:-0}" = 1 ]; then
+  set -- --frozen
+fi
+playbook_check 'cargo test failed or prerequisites are unavailable.' cargo test "$@"
 exit 0

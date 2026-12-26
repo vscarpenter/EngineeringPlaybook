@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\" ] || { echo 'Blocked: .claude/hooks/guard-bash.sh is missing. Ask a human for explicit confirmation (AGENTS.md, Protected actions).' >&2; exit 2; }; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\""
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -r \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\" ] || { echo 'Blocked: .claude/hooks/guard-bash.sh is missing. Restore the reviewed script before retrying (AGENTS.md, Protected actions).' >&2; exit 2; }; . \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\""
           }
         ]
       }
