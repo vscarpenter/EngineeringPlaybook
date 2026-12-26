@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+import json
 import re
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -114,15 +115,31 @@ class ChargeTests(unittest.TestCase):
         self.provider.available = False
         pending = self.submit(key='pending')
         before = self.app.records()
+
+        def check_readers(conn: sqlite3.Connection) -> None:
+            rows = self.app.records()
+            self.assertEqual(rows, before)
+            self.assertEqual(len(rows), 2)
+            # Pre-index reader uses the original public identity and receipt columns.
+            old = conn.execute("""SELECT client_key, completed, receipt FROM operations
+                WHERE account=? AND endpoint=? ORDER BY client_key""",
+                               ('a', '/v1/charges')).fetchall()
+            self.assertEqual(old, [('k', 0, result[1]), ('pending', None, None)])
+            self.assertEqual(self.submit(), result)
+            self.assertEqual(self.submit(key='pending'), pending)
+            self.assertEqual(self.provider.calls, 2)
+            self.assertEqual(self.provider.accepted, {rows[0][0]: result[1]})
+            total = sum(json.loads(row[4])['amount'] for row in rows
+                        if row[0] in self.provider.accepted)
+            self.assertEqual(total, 40)
+
         with closing(sqlite3.connect(self.db)) as conn:
+            check_readers(conn)
             conn.execute('CREATE INDEX retention ON operations(completed)')
-            self.assertEqual(self.app.records(), before)
+            check_readers(conn)
             conn.execute('DROP INDEX retention')
-        self.app = Charges(self.db, self.provider)
-        self.assertEqual(self.app.records(), before)
-        self.assertEqual(self.submit(), result)
-        self.assertEqual(self.submit(key='pending'), pending)
-        self.assertEqual(self.provider.calls, 2)
+            self.app = Charges(self.db, self.provider)
+            check_readers(conn)
 
     def test_example_criteria_have_matching_evidence(self) -> None:
         spec = (EXAMPLES / 'spec.md').read_text()

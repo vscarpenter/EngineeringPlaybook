@@ -250,7 +250,7 @@ Part 2 applies to greenfield code and explicit refactoring; the existing codebas
 ### 2.5 Dependencies
 
 - Pin versions in lockfiles; no floating ranges in production.
-- Run `npm audit` or the ecosystem equivalent on every CI build, and in a hook when a manifest changes. Fail on high-severity findings. Never wire in a command that installs what it audits, such as `pip-audit -r`.
+- Run `npm audit` or the ecosystem equivalent on every approved CI build. A local manifest-change hook requires explicit approval of its command and registry traffic. If local auditing is declined, use CI only. Fail on high-severity findings. Never wire in a command that installs what it audits, such as `pip-audit -r`.
 - Evaluate maintenance, license, and size before adding a package; document non-obvious additions and remove unused packages promptly.
 
 **Rule.** Follow 1.9. A lockfile restore does not authorize adding a dependency or changing its version.

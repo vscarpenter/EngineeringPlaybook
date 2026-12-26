@@ -105,3 +105,15 @@ The owner authorized temporary verification tools and focused draft PRs for CI, 
 - AC13 green. The same byte-sensitive check now passes under Dash, Bash and sh, with all 92 cases passing in each invocation.
 - AC12 red. The temporary Arch Rust toolchain defaults to an unavailable lld linker. Selecting installed GNU bfd allowed compilation. A traced test execution then disproved the fixture’s assumption that Cargo always creates `target/debug/deps`. Verify a marker produced by the Rust test itself and check that a missing local dependency stops execution.
 - AC12 green. In a fresh network namespace Go 1.27.5 returned 2 with a missing dependency, then 0 twice with vendored code. Cargo 1.100.1 ran `test --frozen` twice. The missing dependency blocked the test and the prepared dependency produced the test marker. No lockfile changed. The process and network trace showed no bootstrap, IPv4/IPv6 operations or outbound connections.
+
+### Independent review and fixes
+
+The reviewer inspected the integrated tree at `5dec4a1`. Work continued on `fix/playbook-v2-2-release` with the same tracked tree as `c9c2617` and the unrelated report excluded.
+
+- AC13 blocking. Synthetic npm credentials, URL user information and multiline keys were visible. The new sensitive-output test failed, then passed after bounded filtering, including a cut key. Removing the npm field filter in a disposable copy failed the same test on all three shells. The template now describes the limits of redaction.
+- AC14. Empty, null and concatenated manifests previously returned success. The new test now confirms exit 2 without running npm or TypeScript. The valid case checks the exact order and count.
+- AC11 and AC18. Three failing tests exposed unconditional audit advice, a symlinked parent mismatch and a lost script execute bit. Local audits now require explicit consent. The comparator normalizes the root and checks source modes, including a deliberately changed mode.
+- AC09. The index rehearsal now checks both readers, operation identities, replay, pending state and accepted totals before, during and after reversal. All eight example tests passed.
+- AC12. With the local dependency source moved away, the same frozen Cargo project returned 2 with an empty cache and 0 with a prefilled cache. Only the latter ran the Rust test. Lockfile and inputs matched. The network trace showed no IP or connect attempts.
+- AC22. Native Chromium page zoom at 200% passed all 112 panel, theme, font and viewport combinations.
+- Local checks passed 90 Python tests and 94 hook tests per shell. The final evidence record tracks the hosted matrix, controlled trials and scoped re-review.

@@ -13,7 +13,14 @@ p="${CLAUDE_PROJECT_DIR%/}"
 [ -n "$p" ] && CDPATH= cd -- "$p" 2>/dev/null || exit 0
 [ -f package.json ] && command -v npm >/dev/null 2>&1 || exit 0
 
-t=$(jq -r '.scripts.test // empty' package.json 2>/dev/null) || {
+t=$(jq -rs '
+  if length != 1 or (.[0] | type) != "object" then error("invalid manifest")
+  elif (.[0] | has("scripts") | not) then empty
+  elif (.[0].scripts | type) != "object" then error("invalid scripts")
+  elif (.[0].scripts | has("test") | not) then empty
+  elif (.[0].scripts.test | type) != "string" then error("invalid test")
+  else .[0].scripts.test end
+' package.json 2>/dev/null) || {
   echo 'package.json does not parse. Report pending if repair is outside scope.' >&2
   exit 2
 }

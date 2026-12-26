@@ -219,6 +219,18 @@ should_block_when_package_json_does_not_parse() {
   expect_err "package.json"
 }
 
+should_reject_invalid_manifest_shape() {
+  js_project
+  with_typescript 0
+  for data in '' '  ' 'null' '[]' '{}{}' '{"scripts":true}' '{"scripts":{"test":42}}'; do
+    printf '%s' "$data" >"$PROJ/package.json"
+    run_hook "$STOP" '{}'
+    expect_status 2
+    expect_err "package.json"
+    expect_no_calls
+  done
+}
+
 should_do_nothing_for_the_npm_init_placeholder_script() {
   js_project
   echo '{"scripts": {"test": "echo \"Error: no test specified\" && exit 1"}}' >"$PROJ/package.json"
@@ -266,6 +278,7 @@ should_exit_0_when_tests_and_types_pass() {
   expect_status 0
   expect_called "npm [test]"
   expect_called "tsc [--noEmit]"
+  [ "$(calls)" = "npm [test];tsc [--noEmit];" ] || problem "unexpected verification order"
   expect_ran_in npm "$PROJ"
 }
 
@@ -1316,6 +1329,31 @@ STUB
     [ "$(wc -c <"$PROJ/.err")" -le 8192 ] || problem "more than 8192 bytes"
     [ "$(wc -l <"$PROJ/.err")" -le 31 ] || problem "more than 31 lines"
     ! grep -Eq "synthetic-marker|"$'\033' "$PROJ/.err" || problem "unsafe text emitted"
+  done
+}
+
+should_suppress_sensitive_failure_payloads() {
+  js_project
+  with_lockfile
+  for sample in fields block partial; do
+    cat >"$BIN/npm" <<'STUB'
+#!/bin/sh
+case "$(cat sample)" in
+  fields) printf '%s\n' 'npm ERR! _auth=synthetic-marker' 'https://alice:synthetic-marker@registry.example.invalid' ;;
+  block) printf '%s\n' '-----BEGIN PRIVATE KEY-----' synthetic-marker '-----END PRIVATE KEY-----' ;;
+  partial) printf '%s\n' '-----BEGIN OPENSSH PRIVATE KEY-----'
+    printf '%10000s\n' x
+    printf '%s\n' synthetic-marker '-----END OPENSSH PRIVATE KEY-----' ;;
+esac
+exit 7
+STUB
+    printf '%s\n' "$sample" >"$PROJ/sample"
+    for event in "$STOP" "$AUDIT"; do
+      run_hook "$event" "$(wrote "$PROJ/package.json")"
+      expect_status 2
+      expect_err '[redacted]'
+      ! grep -Fq 'synthetic-marker' "$PROJ/.err" || problem "leaked $sample"
+    done
   done
 }
 

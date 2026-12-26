@@ -49,6 +49,11 @@ class DocumentContracts(unittest.TestCase):
         self.assertNotIn("or quarantine with", reference)
         self.assertIn("Plan only", read(README))
 
+    def test_manifest_audit_requires_local_consent(self) -> None:
+        dependencies = section(read(REFERENCE), '2.5 Dependencies')
+        self.assertIn('explicit approval', dependencies)
+        self.assertIn('CI only', dependencies)
+
     def test_review_only_stops_before_authorized_repairs(self) -> None:
         check = read(ROOT / ".claude/skills/qcheck/SKILL.md")
         review, separator, repair = check.partition("## Authorized implementation only")
